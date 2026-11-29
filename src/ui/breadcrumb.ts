@@ -1,4 +1,4 @@
-import { Keymap, MarkdownView, Menu, TFile, debounce, setIcon } from 'obsidian';
+import { Keymap, MarkdownView, Menu, Platform, TFile, debounce, setIcon } from 'obsidian';
 import { breadcrumb, childrenOf } from '../core/breadcrumb';
 import type { Breadcrumb } from '../core/breadcrumb';
 import type { CabinetNote } from '../core/schema';
@@ -15,9 +15,23 @@ export interface Breadcrumbs {
 const CLASS = 'cocktail-cabinet-breadcrumb';
 
 /**
- * Draws a breadcrumb above each open ingredient note's content, in reading and editing views alike: the
- * notes above it, each a link, with a ▾ listing what sits directly under each, and a button revealing
- * the note in the hierarchy pane. Nothing is written into the note. See docs/hierarchy-view.md#the-breadcrumb.
+ * Where the breadcrumb goes in a note view. On desktop, one bar above the scrolling area, so it stays in
+ * view. On mobile that spot is under the status bar and Obsidian's floating header, so it goes inside the
+ * note instead, above the title, once in the editing view and once in the reading view (each keeps its
+ * own header), and scrolls with the note.
+ */
+function containers(view: MarkdownView): HTMLElement[] {
+	if (!Platform.isMobile) return [view.contentEl];
+	return [
+		view.contentEl.querySelector<HTMLElement>('.markdown-source-view .cm-sizer'),
+		view.contentEl.querySelector<HTMLElement>('.markdown-reading-view .mod-header'),
+	].filter((el): el is HTMLElement => el !== null);
+}
+
+/**
+ * Draws a breadcrumb on each open ingredient note, in reading and editing views alike: the notes above
+ * it, each a link, with a ▾ listing what sits directly under each, and a button revealing the note in
+ * the hierarchy pane. Nothing is written into the note. See docs/hierarchy-view.md#the-breadcrumb.
  */
 export function registerBreadcrumbs(plugin: CocktailCabinetPlugin): Breadcrumbs {
 	const { app } = plugin;
@@ -30,7 +44,7 @@ export function registerBreadcrumbs(plugin: CocktailCabinetPlugin): Breadcrumbs 
 		}
 		return cached;
 	};
-	const drawn = new Map<MarkdownView, { key: string; el: HTMLElement }>();
+	const drawn = new Map<MarkdownView, { key: string; els: HTMLElement[] }>();
 
 	const sync = (view: MarkdownView) => {
 		const file = view.file;
@@ -44,9 +58,12 @@ export function registerBreadcrumbs(plugin: CocktailCabinetPlugin): Breadcrumbs 
 				parentsOf = new Set([...shown].filter((path) => childrenOf(notes, path, staples).length));
 			}
 		}
-		// Redraw only when what it shows changes, so typing in the note doesn't rebuild it.
+		// Redraw only when what it shows or where it goes changes, so typing in the note doesn't rebuild it.
+		// The reading view's header appears once that view first renders, adding a place to draw.
+		const places = crumb ? containers(view) : [];
 		const key = crumb
 			? JSON.stringify([
+					places.length,
 					file?.path,
 					crumb.trails.map((trail) => trail.map((note) => [note.path, note.name])),
 					crumb.more,
@@ -55,14 +72,19 @@ export function registerBreadcrumbs(plugin: CocktailCabinetPlugin): Breadcrumbs 
 				])
 			: '';
 		const current = drawn.get(view);
-		if (current?.key === key && (!key || current.el.isConnected)) return;
-		current?.el.remove();
+		// Obsidian moves the title and properties between the editing and reading views, so a breadcrumb
+		// that's no longer first in its place is drawn again above them.
+		if (current?.key === key && current.els.every((el) => el.parentElement?.firstElementChild === el)) return;
+		current?.els.forEach((el) => el.remove());
 		drawn.delete(view);
-		if (!crumb || !file) return;
-		const el = createDiv({ cls: CLASS });
-		view.contentEl.prepend(el);
-		render(view, el, file.path, crumb, parentsOf);
-		drawn.set(view, { key, el });
+		if (!crumb || !file || !places.length) return;
+		const els = places.map((place) => {
+			const el = createDiv({ cls: Platform.isMobile ? `${CLASS} mod-in-note` : CLASS });
+			place.prepend(el);
+			render(view, el, file.path, crumb, parentsOf);
+			return el;
+		});
+		drawn.set(view, { key, els });
 	};
 
 	const render = (
@@ -149,9 +171,9 @@ export function registerBreadcrumbs(plugin: CocktailCabinetPlugin): Breadcrumbs 
 				sync(leaf.view);
 			}
 		});
-		for (const [view, { el }] of drawn)
+		for (const [view, { els }] of drawn)
 			if (!open.has(view)) {
-				el.remove();
+				els.forEach((el) => el.remove());
 				drawn.delete(view);
 			}
 	};
@@ -175,7 +197,7 @@ export function registerBreadcrumbs(plugin: CocktailCabinetPlugin): Breadcrumbs 
 	plugin.registerEvent(app.vault.on('rename', (file) => file instanceof TFile && changed()));
 	plugin.registerEvent(app.vault.on('delete', (file) => file instanceof TFile && changed()));
 	plugin.register(() => {
-		for (const { el } of drawn.values()) el.remove();
+		for (const { els } of drawn.values()) els.forEach((el) => el.remove());
 		drawn.clear();
 	});
 	return {
