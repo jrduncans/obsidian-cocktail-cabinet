@@ -813,6 +813,14 @@ a.external-link[href^='obsidian://cocktail-cabinet?'] {
 .cocktail-cabinet-breadcrumb .clickable-icon {
 	padding: var(--size-2-1);
 }
+/* Mobile: inside the note above its title, scrolling with it, with buttons sized for a finger. */
+.cocktail-cabinet-breadcrumb.mod-in-note {
+	padding: 0 0 var(--size-4-2);
+	border-bottom: none;
+}
+.is-mobile .cocktail-cabinet-breadcrumb .clickable-icon {
+	padding: var(--size-4-1);
+}
 .cocktail-cabinet-breadcrumb-children .svg-icon {
 	width: var(--icon-xs);
 	height: var(--icon-xs);
