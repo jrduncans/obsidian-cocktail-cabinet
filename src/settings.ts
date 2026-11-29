@@ -1,4 +1,6 @@
 import { App, debounce, PluginSettingTab, Setting } from 'obsidian';
+import { SHOW } from './core/hierarchy';
+import type { ShowFilter } from './core/hierarchy';
 import type CocktailCabinetPlugin from './main';
 import { DEFAULT_RESTOCK } from './core/restock';
 import { cabinetFolder } from './core/schema';
@@ -58,6 +60,10 @@ export interface CocktailCabinetSettings {
 	 * restores what Obsidian's link updating changed (see `CocktailCabinetPlugin.finishMove`).
 	 */
 	afterMove: { from: string } | null;
+	/** The hierarchy pane's Show filter, remembered once changed (docs/hierarchy-view.md). */
+	hierarchyShow: ShowFilter;
+	/** A breadcrumb above each ingredient note's content (docs/hierarchy-view.md#the-breadcrumb). */
+	showBreadcrumbs: boolean;
 }
 
 export const DEFAULT_SETTINGS: CocktailCabinetSettings = {
@@ -82,6 +88,8 @@ export const DEFAULT_SETTINGS: CocktailCabinetSettings = {
 	linkText: DEFAULT_LINK_TEXT_LEVEL,
 	fractionCharacters: true,
 	afterMove: null,
+	hierarchyShow: 'all',
+	showBreadcrumbs: true,
 };
 
 const positive = (value: unknown, max = Infinity): value is number =>
@@ -107,6 +115,9 @@ export function loadSettings(data: unknown): CocktailCabinetSettings {
 			/* Older or manually edited settings fall back to the default folder. */
 		}
 	}
+	if (typeof saved.showBreadcrumbs === 'boolean') settings.showBreadcrumbs = saved.showBreadcrumbs;
+	if (typeof saved.hierarchyShow === 'string' && saved.hierarchyShow in SHOW)
+		settings.hierarchyShow = saved.hierarchyShow as ShowFilter;
 	if (positive(saved.lowStockPercent, 100)) settings.lowStockPercent = saved.lowStockPercent;
 	if (positive(saved.lowStockMl)) settings.lowStockMl = saved.lowStockMl;
 	const record = (value: unknown): Record<string, string> =>
@@ -231,6 +242,19 @@ export class CocktailCabinetSettingTab extends PluginSettingTab {
 				render: (setting: Setting) => {
 					setting.addButton((button) =>
 						button.setButtonText('Set up cabinet').onClick(() => new SetupModal(this.plugin).open()),
+					);
+				},
+			},
+			{
+				name: 'Show breadcrumbs',
+				desc: 'Show where each ingredient note sits in the hierarchy, as a line of links above its content.',
+				render: (setting: Setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(this.plugin.settings.showBreadcrumbs).onChange(async (value) => {
+							this.plugin.settings.showBreadcrumbs = value;
+							await this.plugin.saveSettings();
+							this.plugin.breadcrumbs.refresh();
+						}),
 					);
 				},
 			},

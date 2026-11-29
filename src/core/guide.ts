@@ -215,6 +215,8 @@ Recipes call for ingredients at different levels, and the cabinet's ingredient h
 
 Families and categories are optional; a type can stand alone. Each note has at most one parent. **Add ingredient type** adds any of the three: choose its **Level**.
 
+${viewOpenLink('hierarchy')} shows it all as one tree: categories, families, types, subtypes, and their stock, with counts of stock and recipes. **Show** narrows it to what's stocked or what recipes use, and the filter finds a name. Anything without a parent is gathered at the end, under **No category**, **No family**, or **Not classified**, so misfiled notes are easy to spot. On an ingredient note, the line above its content shows where it sits; the ▾ beside a name lists what's under it, and **Reveal in ingredient hierarchy** finds the note in the tree.
+
 ## What fills a recipe line
 
 - A **bottle** line wants that bottle, or another bottle of the same type.

@@ -16,6 +16,6 @@ Dated records of what was decided and why, kept as written. They were drafted wh
 
 - [Cabinet design](cabinet-design.md): agreed behavior across setup, hierarchy, schemas, recipes, and logging.
 - [Ownership](ownership.md): which notes the plugin keeps current and which are yours.
-- [Recipe import](import.md), [link text and amounts](link-text.md), [alcohol estimates](alcohol-estimate.md).
+- [Recipe import](import.md), [link text and amounts](link-text.md), [alcohol estimates](alcohol-estimate.md), [hierarchy pane and breadcrumb](hierarchy-view.md).
 - [Brandy organization](brandy-organization.md), [rum organization review](rum-organization-review.md).
 - [Roadmap](roadmap.md) and the original [workflow assessment](workflow-assessment.md).

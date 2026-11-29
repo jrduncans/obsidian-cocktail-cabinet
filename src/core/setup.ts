@@ -131,6 +131,7 @@ Your bottles, ingredients, and cocktail recipes. New here? Start with ${guideLin
 ## Ingredients
 
 - ${viewLink('Ingredient types')}, grouped by family in its **Browse** view · ${viewLink(GROUPS_BASE)}
+- ${viewOpenLink('hierarchy')}: every category, family, type, and their stock as one tree.
 - ${viewOpenLink('unlinked')}: recipe lines not yet linked to an ingredient, linked across recipes at once.
 
 ## Guide
