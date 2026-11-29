@@ -82,7 +82,7 @@ export function describeLine(line: LineAvailability, name: (path: string) => str
 			return `Not linked: ${garnish}${ingredientParts(line.text).wording}`;
 	}
 }
-const round = (ml: number) => Math.round(ml * 10) / 10;
+const round = (ml: number) => (ml > 0 && ml < 0.05 ? '<0.1' : String(Math.round(ml * 10) / 10));
 
 /** A requirement to buy: the notes one line links, any one of which would fill it. */
 export interface BuyItem {

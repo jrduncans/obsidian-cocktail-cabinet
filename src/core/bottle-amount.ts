@@ -1,3 +1,4 @@
+import { shownNumber } from './shown-number';
 import { openBottleMl } from './stock';
 
 export const OPEN_AMOUNT_UNITS = { percent: 'Percent full', ml: 'mL' } as const;
@@ -43,8 +44,9 @@ export class BottleAmount {
 	private display(ml: number | null): string {
 		if (ml === null) return '';
 		const volume = this.fullVolume;
-		if (this.unit === 'ml') return String(Number(ml.toFixed(3)));
-		return volume === null ? '' : String(Number(((ml / volume) * 100).toFixed(1)));
+		// A remainder above zero never shows as 0, or saving would keep it while the form said empty.
+		if (this.unit === 'ml') return shownNumber(ml, 3);
+		return volume === null ? '' : shownNumber((ml / volume) * 100, 1);
 	}
 
 	setUnit(unit: string): void {

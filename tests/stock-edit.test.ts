@@ -99,6 +99,8 @@ void test('bottle stock text drops zero parts and says None when there is nothin
 	assert.equal(bottleStockText(450.426, 2, 750), '60% (450 mL), 2 unopened');
 	assert.equal(bottleStockText(660, 0, null), '660 mL');
 	assert.equal(bottleStockText(5, 0, 750), '<1% (5 mL)');
+	assert.equal(bottleStockText(0.04, 0, 750), '<1% (<0.1 mL)');
+	assert.equal(bottleStockText(0.04, 0, null), '<0.1 mL');
 	assert.equal(bottleStockText(7.5, 0, 750), '1% (7.5 mL)');
 	assert.equal(bottleStockText(null, 1, 750), '1 unopened');
 	assert.equal(bottleStockText(0, null, 750), 'None');
@@ -109,6 +111,9 @@ void test('the Stock formula follows the same wording', () => {
 	const stock = COMMON_FORMULAS.stock;
 	assert.ok(stock.includes('"None"'));
 	assert.ok(stock.includes('" unopened"') && stock.includes('"<1"') && !stock.includes('mL open'));
+	// A trace above zero reads "<1 mL", never "0 mL", for open bottles and other stock alike.
+	assert.ok(!stock.includes('.round(), 0)'));
+	for (const key of [PROP.open, PROP.remaining]) assert.ok(stock.includes(`note["${key}"] < 0.5, "<1"`), key);
 });
 
 void test('an unchanged form writes nothing', () => {
