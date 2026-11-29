@@ -1,4 +1,4 @@
-import { MarkdownView, TFile } from 'obsidian';
+import { MarkdownView, TFile, View } from 'obsidian';
 import { KINDS, PROP } from '../core/schema';
 import type { NoteKind } from '../core/schema';
 import type CocktailCabinetPlugin from '../main';
@@ -17,6 +17,11 @@ export interface NoteAction {
 	command?: false;
 	/** Also show a button in the note's header: for frequent actions on the note itself, not on what it links to. */
 	header?: boolean;
+	/**
+	 * View types where the command isn't listed while that view is active, though Obsidian's active file is
+	 * still the last note: **Reveal in ingredient hierarchy** means nothing on the hierarchy pane itself.
+	 */
+	hiddenIn?: readonly string[];
 	/** Further checks beyond the note's kind, such as Edit cabinet note's editable kinds. */
 	when?: (kind: NoteKind) => boolean;
 	run: (file: TFile) => void;
@@ -48,6 +53,8 @@ export function registerNoteActions(plugin: CocktailCabinetPlugin, actions: read
 			checkCallback: (checking) => {
 				const file = app.workspace.getActiveFile();
 				if (!file || !applies(action, kindOf(file))) return false;
+				const active = app.workspace.getActiveViewOfType(View)?.getViewType();
+				if (active && action.hiddenIn?.includes(active)) return false;
 				if (!checking) action.run(file);
 				return true;
 			},

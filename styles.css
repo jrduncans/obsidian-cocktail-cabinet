@@ -522,6 +522,46 @@
 	margin-inline-start: auto;
 }
 
+/* Ingredient hierarchy pane: Obsidian's tree markup, as in the file explorer, with a summary on the right. */
+.cocktail-cabinet-tree .tree-item-self {
+	align-items: baseline;
+	gap: var(--size-4-2);
+}
+.cocktail-cabinet-tree-name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 var(--size-4-2);
+	min-width: 0;
+}
+.cocktail-cabinet-tree-name.is-match > a,
+.cocktail-cabinet-tree-name.is-match > span:first-child {
+	background-color: var(--text-highlight-bg, var(--highlight-background));
+}
+.cocktail-cabinet-tree-group {
+	font-weight: var(--font-semibold);
+}
+.cocktail-cabinet-tree-marker {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+.cocktail-cabinet-tree-summary {
+	margin-inline-start: auto;
+	flex-shrink: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	text-align: end;
+}
+/* Phones: the summary goes under the name rather than squeezing it. */
+.is-phone .cocktail-cabinet-tree .tree-item-self {
+	flex-wrap: wrap;
+}
+.is-phone .cocktail-cabinet-tree-summary {
+	margin-inline-start: 0;
+	flex-basis: 100%;
+	text-align: start;
+}
+
 .cocktail-cabinet-review {
 	margin-top: var(--size-4-4);
 }
@@ -724,4 +764,56 @@ a.external-link[href^='obsidian://cocktail-cabinet?'] {
 
 .cocktail-cabinet-review-card + .setting-item-heading {
 	margin-top: var(--size-4-6);
+}
+
+/* Breadcrumb above an ingredient note's content: where it sits in the hierarchy. */
+.view-content:has(> .cocktail-cabinet-breadcrumb) {
+	display: flex;
+	flex-direction: column;
+}
+.view-content:has(> .cocktail-cabinet-breadcrumb) > .markdown-source-view,
+.view-content:has(> .cocktail-cabinet-breadcrumb) > .markdown-reading-view {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+.cocktail-cabinet-breadcrumb {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--size-4-2);
+	flex-shrink: 0;
+	padding: var(--size-4-1) var(--size-4-8);
+	border-bottom: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+.is-phone .cocktail-cabinet-breadcrumb {
+	padding-inline: var(--size-4-4);
+}
+.cocktail-cabinet-breadcrumb-trails {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.cocktail-cabinet-breadcrumb-trail {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--size-4-1);
+}
+.cocktail-cabinet-breadcrumb-segment {
+	display: inline-flex;
+	align-items: center;
+}
+.cocktail-cabinet-breadcrumb-current {
+	color: var(--text-normal);
+}
+.cocktail-cabinet-breadcrumb-separator,
+.cocktail-cabinet-breadcrumb-muted {
+	color: var(--text-faint);
+}
+.cocktail-cabinet-breadcrumb .clickable-icon {
+	padding: var(--size-2-1);
+}
+.cocktail-cabinet-breadcrumb-children .svg-icon {
+	width: var(--icon-xs);
+	height: var(--icon-xs);
 }

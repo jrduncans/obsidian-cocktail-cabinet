@@ -1,4 +1,5 @@
 import { openAvailability } from '../ui/availability-view';
+import { HIERARCHY_VIEW, openHierarchy, revealInHierarchy } from '../ui/hierarchy-view';
 import { openBuy } from '../ui/buy-view';
 import { CanMakeModal } from '../ui/can-make-modal';
 import type CocktailCabinetPlugin from '../main';
@@ -132,6 +133,12 @@ export function registerCommands(plugin: CocktailCabinetPlugin) {
 		callback: () => handle(() => ready(() => openAvailability(plugin))),
 	});
 	plugin.addCommand({
+		id: 'show-hierarchy',
+		name: 'Show ingredient hierarchy',
+		icon: 'network',
+		callback: () => handle(() => ready(() => openHierarchy(plugin))),
+	});
+	plugin.addCommand({
 		id: 'what-should-i-buy',
 		name: 'What should I buy?',
 		icon: 'shopping-cart',
@@ -180,6 +187,18 @@ export function registerCommands(plugin: CocktailCabinetPlugin) {
 			icon: 'sparkles',
 			kinds: ['recipe'],
 			run: (file) => void handle(() => openTidy(plugin, noteFor(file))),
+		},
+		{
+			id: 'reveal-in-hierarchy',
+			name: 'Reveal in ingredient hierarchy',
+			icon: 'network',
+			kinds: ['category', 'family', 'type', 'bottle', 'ingredient'],
+			hiddenIn: [HIERARCHY_VIEW],
+			run: (file) =>
+				void handle(async () => {
+					if (!(await revealInHierarchy(plugin, file.path)))
+						new Notice('Kitchen staples aren’t part of the ingredient hierarchy.');
+				}),
 		},
 		{
 			id: 'what-can-i-make-with-this',
@@ -293,7 +312,12 @@ export function registerCommands(plugin: CocktailCabinetPlugin) {
 	registerEditorLinks(plugin);
 	registerRenameFollowing(plugin, renamer);
 	// Links on the Cocktail Cabinet note and the guide open these views (see core/view-links.ts).
-	const views = { 'can-make': openAvailability, buy: openBuy, unlinked: openUnlinked } as const;
+	const views = {
+		'can-make': openAvailability,
+		buy: openBuy,
+		unlinked: openUnlinked,
+		hierarchy: openHierarchy,
+	} as const;
 	plugin.registerObsidianProtocolHandler(VIEW_LINK_ACTION, ({ open }) => {
 		if (isLinkedView(open)) void handle(() => ready(() => views[open](plugin)));
 	});

@@ -7,7 +7,10 @@ import { AvailabilityStore } from './vault/availability-store';
 import { AVAILABILITY_VIEW, AvailabilityView } from './ui/availability-view';
 import { BUY_VIEW, BuyView } from './ui/buy-view';
 import { UNLINKED_VIEW, UnlinkedView } from './ui/unlinked-view';
+import { HIERARCHY_VIEW, HierarchyView } from './ui/hierarchy-view';
 import { registerHoverSource } from './ui/view-leaves';
+import { registerBreadcrumbs } from './ui/breadcrumb';
+import type { Breadcrumbs } from './ui/breadcrumb';
 import { CabinetStore } from './vault/cabinet-store';
 import { RecipeSync } from './vault/recipe-sync';
 import { STANDARD_DRINK_GRAMS } from './core/alcohol-estimate';
@@ -21,6 +24,7 @@ export default class CocktailCabinetPlugin extends Plugin {
 	availability!: AvailabilityStore;
 	recipes!: RecipeSync;
 	catalog!: CatalogSync;
+	breadcrumbs!: Breadcrumbs;
 	/**
 	 * Cabinet notes moved in bulk since Obsidian started, and Obsidian may still be rewriting links in them:
 	 * the plugin writes no notes on its own until restart (see `pauseForMove`).
@@ -51,7 +55,9 @@ export default class CocktailCabinetPlugin extends Plugin {
 		this.registerView(AVAILABILITY_VIEW, (leaf) => new AvailabilityView(leaf, this));
 		this.registerView(BUY_VIEW, (leaf) => new BuyView(leaf, this));
 		this.registerView(UNLINKED_VIEW, (leaf) => new UnlinkedView(leaf, this));
+		this.registerView(HIERARCHY_VIEW, (leaf) => new HierarchyView(leaf, this));
 		registerHoverSource(this);
+		this.breadcrumbs = registerBreadcrumbs(this);
 		registerCommands(this);
 		registerCli(this);
 		this.addSettingTab(new CocktailCabinetSettingTab(this.app, this));

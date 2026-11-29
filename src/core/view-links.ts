@@ -9,6 +9,7 @@ export const LINKED_VIEWS = {
 	'can-make': 'What can I make?',
 	buy: 'What should I buy?',
 	unlinked: 'Review unlinked ingredients',
+	hierarchy: 'Show ingredient hierarchy',
 } as const;
 export type LinkedView = keyof typeof LINKED_VIEWS;
 
