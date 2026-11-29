@@ -84,7 +84,7 @@ export function registerCli(plugin: CocktailCabinetPlugin) {
 
 	register(
 		'cocktail-cabinet:create-recipe',
-		'Create a recipe note from recipe text, linking only remembered wordings',
+		'Create a recipe note from recipe text, linking only remembered wordings and exact names',
 		{
 			text: {
 				value: '<recipe text>',
@@ -105,6 +105,7 @@ export function registerCli(plugin: CocktailCabinetPlugin) {
 				source: optional(params.source),
 				rating: optional(params.rating),
 				fractions: plugin.settings.fractionCharacters,
+				linkText: plugin.settings.linkText,
 			});
 			const duplicates = duplicateRecipes(draft.name, notes).map((note) => note.path);
 			const file = await plugin.store.create(draft);
@@ -117,7 +118,7 @@ export function registerCli(plugin: CocktailCabinetPlugin) {
 					line: index + 1,
 					text: line.text,
 					...(line.link
-						? { link: line.link.path, remembered: true }
+						? { link: line.link.path, linkedBy: line.linkedBy }
 						: { link: null, suggestions: line.suggestions.map(brief) }),
 				})),
 			};

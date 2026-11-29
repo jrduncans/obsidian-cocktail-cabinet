@@ -166,7 +166,7 @@ export class RecipeModal extends CabinetForm {
 		if (!this.snapshot && !this.prefill) this.renderPaste(pasted);
 		this.contentEl.createEl('p', {
 			cls: 'setting-item-description',
-			text: 'Check the ingredients and their links before saving. Only wordings you’ve chosen to remember are linked for you.',
+			text: 'Check the ingredients and their links before saving. Ingredients written exactly as a note’s name or alias, or as a wording you chose to remember, are linked for you.',
 		});
 		if (this.snapshot) {
 			const destination = this.plugin.store.recipeDestination(this.snapshot.path);

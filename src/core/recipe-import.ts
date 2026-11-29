@@ -308,6 +308,22 @@ function wordingParts(query: string): {
 	return { base: base.replace(/\s+/g, ' ').trim(), identity, hints, qualifiers };
 }
 
+/**
+ * The one note a wording names exactly, to link without asking: its name, filename, or an alias, compared
+ * without case, accents, or spacing, with no other words. Categories are too broad to link unasked, and a
+ * wording two notes share stays a suggestion. See docs/cabinet-design.md#exact-matches.
+ */
+export function exactIngredient(text: string, notes: readonly CabinetNote[]): CabinetNote | undefined {
+	const query = normalize(text);
+	if (!query || /\[\[/.test(text)) return undefined;
+	const found = recipeIngredientNotes(notes).filter((note) => {
+		if (note.kind === 'category') return false;
+		const filename = note.path.split('/').at(-1)!.replace(/\.md$/, '');
+		return [note.name, filename, ...(note.aliases || [])].some((label) => normalize(label) === query);
+	});
+	return found.length === 1 ? found[0] : undefined;
+}
+
 /** Suggest identities by names/aliases, never by owned stock or inferred substitutions. */
 export function suggestIngredient(text: string, notes: readonly CabinetNote[]): CabinetNote[] {
 	if (/\[\[/.test(text)) return [];

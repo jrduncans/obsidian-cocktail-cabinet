@@ -117,7 +117,7 @@ A CLI handler that creates a recipe from text, so the skill fetches and reads (i
 
 `cocktail-cabinet:create-recipe text=<recipe text> [source=<url or label>] [rating=<1-5>]`
 
-- Reads the text with `parseRecipeText`, links remembered wordings only, applies the filename and duplicate rules, and writes the note as **Add recipe** would. Refuses a filename clash; a name match with a different filename is created and reported, as the review warns.
+- Reads the text with `parseRecipeText`, links remembered wordings only (since 2026-11-28 also [exact names and aliases](cabinet-design.md#exact-matches), reported as `linkedBy`), applies the filename and duplicate rules, and writes the note as **Add recipe** would. Refuses a filename clash; a name match with a different filename is created and reported, as the review warns.
 - Returns JSON: the path, each line with its link or "not linked" and up to three suggestions, and any duplicates. The agent can then link lines through a second handler, `cocktail-cabinet:link-line path=<recipe> line=<n> target=<note> [text=<display>]`, which writes as **Link this ingredient line** does.
 - Writes, unlike the availability handlers. In `knowledge` both go in the "ask" group of `.claude/settings.json` and the Codex rules, so the native approval prompt is the check.
 - The skill shrinks to source fidelity (what may be taken from a page), retrieval, and calling these.
