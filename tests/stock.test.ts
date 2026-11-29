@@ -255,6 +255,21 @@ void test('percentage validation requires volume and keeps invalid input when a 
 	assert.equal(amount.value, '101');
 });
 
+void test('a saved trace never loads as 0, so the form cannot hide what saving keeps', () => {
+	const amount = new BottleAmount();
+	amount.load(0.2, 750);
+	assert.equal(amount.value, '0.027');
+	assert.equal(amount.toMl(), 0.2);
+	amount.setUnit('ml');
+	assert.equal(amount.value, '0.2');
+	amount.load(0.0002, null);
+	assert.equal(amount.value, '0.0002');
+	amount.load(0, 750);
+	assert.equal(amount.value, '0');
+	amount.load(375.04, 750);
+	assert.equal(amount.value, '50');
+});
+
 void test('stock mode resets preserve unknown instead of restoring a full bottle', () => {
 	const amount = new BottleAmount();
 	amount.setVolume('750');

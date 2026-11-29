@@ -84,9 +84,10 @@ function quantity(fields: Record<string, unknown>, key: string, integer = false)
 
 /**
  * mL for display: whole mL, as the Bases show stock, with one decimal below 10 mL so a dash still reads.
- * Stock is saved exactly; only what's shown is rounded.
+ * Stock is saved exactly; only what's shown is rounded, and never down to 0: a trace reads "<0.1".
  */
 export function formatMl(value: number): string {
+	if (value > 0 && value < 0.05) return '<0.1';
 	return String(Math.abs(value) < 10 ? Number(value.toFixed(1)) : Math.round(value));
 }
 

@@ -2,6 +2,7 @@ import { Setting } from 'obsidian';
 import type { DropdownComponent, TextComponent } from 'obsidian';
 import type CocktailCabinetPlugin from '../main';
 import { BottleAmount, OPEN_AMOUNT_UNITS } from '../core/bottle-amount';
+import { shownNumber } from '../core/shown-number';
 import { PROP, noteName } from '../core/schema';
 import type { CabinetNote } from '../core/schema';
 import {
@@ -158,7 +159,7 @@ export class StockModal extends CabinetForm {
 						summary =
 							ml === null
 								? 'None open.'
-								: `${open.unit === 'percent' ? 'About ' : ''}${Number(ml.toFixed(2))} mL remaining.`;
+								: `${open.unit === 'percent' ? 'About ' : ''}${shownNumber(ml, 2)} mL remaining.`;
 					} catch (error) {
 						summary = error instanceof Error ? error.message : 'Enter a valid amount.';
 					}

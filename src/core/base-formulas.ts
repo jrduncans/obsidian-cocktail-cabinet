@@ -28,9 +28,12 @@ export const kindIs = (...kinds: NoteKind[]) => kinds.map((kind) => `note[${q(PR
 /** A link showing the proper name (`cc-name`) of the file in `value`. */
 export const linkWithName = `value.asLink(if(value.properties[${q(PROP.name)}], value.properties[${q(PROP.name)}], value.name))`;
 
+/** Whole mL, with a trace above zero as "<1" rather than 0. */
+const wholeMl = (value: string) => `if(${value} > 0 && ${value} < 0.5, "<1", ${value}.round()) + " mL"`;
+
 /** Mirrors `bottleStockText`: "88% (660 mL), 2 unopened", mL alone without a bottle size, or "None". */
 function bottleStock(open: string, unopened: string, volume: string): string {
-	const ml = `${open}.round() + " mL"`;
+	const ml = wholeMl(open);
 	const percent = `if(${open} / ${volume} < 0.01, "<1", (${open} / ${volume} * 100).round())`;
 	const openText = `if(${volume} > 0, ${percent} + "% (" + ${ml} + ")", ${ml})`;
 	const unopenedText = `${unopened} + " unopened"`;
@@ -49,7 +52,7 @@ export const COMMON_FORMULAS = {
 		`if(note[${q(PROP.stockTracking)}] != "volume", "", if(note[${q(PROP.kind)}] == "bottle", ` +
 		bottleStock(`note[${q(PROP.open)}]`, `note[${q(PROP.unopened)}]`, `note[${q(PROP.volume)}]`) +
 		', ' +
-		`if(note[${q(PROP.remaining)}] > 0, note[${q(PROP.remaining)}].round(), 0) + " mL")))`,
+		`if(note[${q(PROP.remaining)}] > 0, ${wholeMl(`note[${q(PROP.remaining)}]`)}, "0 mL")))`,
 	// Ratings are numbers 1–5; anything else is shown as written.
 	rating: 'if(note.rating.isType("number"), "⭐️".repeat(note.rating.round()), note.rating)',
 };
