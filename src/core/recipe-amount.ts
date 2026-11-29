@@ -80,6 +80,10 @@ export function recipeVolumeMl(amount: string, prefer: VolumeUnit = DEFAULT_VOLU
 		.replace(/⁄/g, '/')
 		.replace(/[¼½¾⅓⅔⅛⅜⅝⅞]/g, (character) => ` ${FRACTIONS[character]}`)
 		.trim();
+	const equivalent = normalized.match(/^([^()]+)\s*\(([^()]+)\)$/);
+	// A count of dashes or drops beside a volume (“⅛ teaspoon (8 drops)”) restates it; the volume pours.
+	if (equivalent && new RegExp(`^${NUMBER}\\s*(?:dash(?:es)?|drops?)$`, 'i').test(equivalent[2]!.trim()))
+		return recipeVolumeMl(equivalent[1]!.trim(), prefer);
 	const explicit = normalized.match(
 		new RegExp(
 			`^(${NUMBER})\\s*(?:barspoons?|teaspoons?|tablespoons?|tsp\\.?|tbsp\\.?|dash(?:es)?|drops?)\\s*\\(([^()]+)\\)$`,
@@ -87,7 +91,6 @@ export function recipeVolumeMl(amount: string, prefer: VolumeUnit = DEFAULT_VOLU
 		),
 	);
 	if (explicit) return recipeVolumeMl(`${explicit[1]} ml`) === null ? null : recipeVolumeMl(explicit[2]!);
-	const equivalent = normalized.match(/^([^()]+)\s*\(([^()]+)\)$/);
 	if (equivalent) {
 		const primary = recipeVolumeMl(equivalent[1]!.trim());
 		const secondary = recipeVolumeMl(equivalent[2]!.trim());

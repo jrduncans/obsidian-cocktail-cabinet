@@ -162,6 +162,15 @@ void test('dashes count, ranges use the midpoint, and garnishes and rinses donâ€
 	close(rangeMl[0]!, 3 * DASH_ML);
 	close(rangeMl[1]!, 1.5 * DASH_ML);
 	close(rangeMl[2]!, 3 * DROP_ML);
+	// A teaspoon restated as drops pours the teaspoon, so the estimate stays exact.
+	const restated = estimateAlcohol({
+		lines: ['2 oz [[Rum]]', '1/8 teaspoon (8 drops) [[Bitters]]'],
+		method: 'Stir.',
+		link,
+	});
+	assert.equal(restated.lines[1]!.shape, 'measured');
+	close(restated.lines[1]!.ml, 4.92892159375 / 8);
+	assert.notEqual(restated.basis, 'partial');
 });
 
 void test('a top without an amount assumes a pour, added after dilution; a stated amount is used', () => {

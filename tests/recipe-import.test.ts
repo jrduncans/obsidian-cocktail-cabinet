@@ -322,6 +322,9 @@ void test('bare barspoons and teaspoons count as one US teaspoon; explicit volum
 	assert.equal(recipeVolumeMl('1 barspoon (5 ml)'), 5);
 	assert.equal(recipeVolumeMl('1/0 barspoon (5 ml)'), null);
 	assert.equal(recipeVolumeMl('1 barspoon (about 5 ml)'), null);
+	assert.equal(recipeVolumeMl('1/8 teaspoon (8 drops)'), 4.92892159375 / 8);
+	assert.equal(recipeVolumeMl('⅛ tsp (2 dashes)'), 4.92892159375 / 8);
+	assert.equal(recipeVolumeMl('1/2 oz (8 drops)'), 29.5735295625 / 2);
 });
 
 void test('parenthetical brands are offered before a generic identity without changing source wording', () => {
