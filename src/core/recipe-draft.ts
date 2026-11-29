@@ -1,18 +1,22 @@
 import type { CabinetNote, NoteDraft } from './schema';
 import { parseRating, wikiLink } from './schema';
-import { parseRecipeText, recipeIngredientNotes, suggestIngredient } from './recipe-import';
+import { exactIngredient, parseRecipeText, recipeIngredientNotes, suggestIngredient } from './recipe-import';
 import type { RecipeImport } from './recipe-import';
 import { fractionAmount, splitEcho } from './recipe-amount';
 import { splitTags, uniqueTags } from './recipe-tags';
 import { rememberedNote } from './written-as';
+import { joinWordingLink, wholeLinkSource, wordingLink } from './link-text';
+import type { LinkTextLevel } from './link-text';
 
-/** A recipe line as created: linked from a remembered wording, or plain with suggestions to review. */
+/** A recipe line as created: linked from a remembered wording or an exact name, or plain with suggestions to review. */
 export interface DraftLine {
 	/** The line as written in the note, without the list marker. */
 	text: string;
 	/** The ingredient's wording, what a link's display text would be. */
 	wording: string;
 	link?: CabinetNote;
+	/** How the line was linked: a remembered wording (`cc-written-as`), or a note's exact name or alias. */
+	linkedBy?: 'remembered' | 'exact';
 	suggestions: CabinetNote[];
 }
 
@@ -24,7 +28,8 @@ export interface RecipeDraft {
 
 /**
  * A recipe note from recipe text, as Add recipe would save it without changes: the text read as
- * pasted text is, an echoed volume kept with the amount, and only remembered wordings linked (docs/import.md#agents).
+ * pasted text is, an echoed volume kept with the amount, and only remembered wordings and exact names linked
+ * (docs/import.md#agents, docs/cabinet-design.md#exact-matches).
  */
 export interface DraftOptions {
 	name?: string;
@@ -32,6 +37,8 @@ export interface DraftOptions {
 	rating?: string;
 	/** Write fluid-ounce amounts with fraction characters (the Fraction characters setting). */
 	fractions?: boolean;
+	/** The Link text setting, for lines linked by an exact name; without it they keep the recipe's wording. */
+	linkText?: LinkTextLevel;
 }
 
 export function draftFromText(text: string, notes: readonly CabinetNote[], options: DraftOptions = {}): RecipeDraft {
@@ -58,12 +65,21 @@ export function draftFromImport(
 	const lines = recipe.ingredients.map(({ amount, text: rest }): DraftLine => {
 		const { lead, wording } = amount ? splitEcho(rest) : { lead: '', wording: rest.trim() };
 		const prefix = [options.fractions ? fractionAmount(amount) : amount, lead].filter(Boolean).join(' ');
-		const link = /\[\[/.test(wording) ? undefined : rememberedNote(wording, ingredientNotes);
-		const written = link ? wikiLink(link.path, wording) : wording;
+		const remembered = /\[\[/.test(wording) ? undefined : rememberedNote(wording, ingredientNotes);
+		const link = remembered ?? exactIngredient(wording, ingredientNotes);
+		// A remembered wording keeps its words; an exact name follows the Link text setting, as the form does.
+		const written = !link
+			? wording
+			: !remembered && options.linkText
+				? joinWordingLink(
+						wordingLink(wording, link, wholeLinkSource(wording, link, options.linkText)),
+						link.path,
+					)
+				: wikiLink(link.path, wording);
 		return {
 			text: [prefix, written].filter(Boolean).join(' '),
 			wording,
-			...(link ? { link } : {}),
+			...(link ? { link, linkedBy: remembered ? 'remembered' : 'exact' } : {}),
 			suggestions: link || /\[\[/.test(wording) ? [] : suggestIngredient(wording, ingredientNotes),
 		};
 	});

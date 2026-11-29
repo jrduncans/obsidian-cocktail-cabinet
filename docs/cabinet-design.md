@@ -34,7 +34,7 @@ The plugin should help users keep their cocktail system clean, clear, and workin
 - When offering creation, help users review possible duplicates and choose the appropriate resource kind. Different recipe wording, spelling, or a parenthetical brand may refer to an existing identity. A bottle and its ingredient type have distinct roles; a new stock record need not require a new type.
 - Preserve recipe specificity and meaningful ingredient distinctions. Matching an identity is separate from finding a substitute; similarity or shared classification alone does not justify merging notes or treating ingredients as identical.
 - Keep uncertain ingredients reviewable. Plain text remains a valid choice, with its effect on availability and logging made clear. Users should be able to resolve a link later without recreating the recipe.
-- Develop this assistance incrementally across entry points, reusing resolution behavior and the user's existing aliases and relationships. These are product requirements for ongoing development; the current name-based suggestions are an initial implementation, and a complete duplicate-resolution workflow remains future work.
+- Develop this assistance incrementally across entry points, reusing resolution behavior and the user's existing aliases and relationships. These are product requirements for ongoing development; the current name-based suggestions are an initial implementation, and a complete duplicate-resolution workflow remains future work. Since 2026-11-28 an [exact match](#exact-matches) on a name or alias is linked without asking, with an **Unlink** button beside it.
 
 ## Ingredient identity and starter content
 
@@ -208,6 +208,20 @@ Agreed on 2026-11-10 and built the same day. Logging needed a recipe note, so a 
 ### Ingredient type-ahead
 
 Added 2026-11-10, from logging one-offs: linking each row meant scanning below the field for a suggestion or **Select link**. Opening the picker on focus was rejected: it gets in the way of plain text (garnishes, saline) and pops up on every tap on mobile. Instead every ingredient row's name field, in recipe forms and one-offs alike, drops down matching ingredient notes as you type, searched like the cabinet pickers. A pick links the row with the note's name as display text, since what was typed was only a search; the suggestions under the row still keep the recipe's wording, which matters for imports. Ignoring the dropdown leaves plain text.
+
+### Exact matches
+
+Decided 2026-11-28, from adding recipes in `knowledge`, where most rows of a typical paste (`Punt e Mes`, `Cynar`) needed a click on the only, obviously right suggestion. The survey behind [the link text design](link-text.md) found 1,817 links using the exact cabinet name, 45 differing only in case, and 99 using an alias, so most rows are this case, and a row forgotten unlinked quietly drops out of logging and availability. Correcting the occasional wrong link is less work than confirming every right one.
+
+- **What links.** A new row is linked without asking when its ingredient wording, compared without case, accents, or spacing, equals exactly one note's name, filename, or alias, with no other words. Remembered wordings (`cc-written-as`) link as before and come first. Word-set matches, preferred brands (`gin, preferably Plymouth`), partial bottle names, parentheticals (`Cognac (Courvoisier VS)`), and alternatives stay suggestions: extra words may name a different ingredient, and matching an identity isn't finding a substitute.
+- **Not linked.** Categories, which are too broad to link unasked (`1 dash Bitters`), and a wording two notes share as a name or alias, which stays a suggestion offering each.
+- **Where.** Every entry point that creates rows: **Add recipe** (pasted or read from a page; rows typed later use the type-ahead), **Convert note to recipe**, riffs, one-offs, **Save one-off as recipe**, and the agents' `create-recipe` handler, whose JSON reports each link's `linkedBy` as `remembered` or `exact`. Agents were included on purpose rather than kept conservative: the user reviews what an agent reports, and a tool that leaves obvious links undone makes more work in the common case. Saved recipes are never relinked on opening, and **Review unlinked ingredients** still chooses nothing in advance.
+- **Link text.** As a pick would: the **Link text** setting decides whether the cabinet name replaces the wording (`PUNT E MES` → Punt e Mes; `ango` stays `ango` unless the setting counts aliases). A remembered wording keeps its words, as it always has.
+- **Seeing and undoing.** The row says "Linked to bottle: Cynar, an exact match." and has an **Unlink** button beside it, so undoing a wrong match is one step rather than a trip to ⋯. Nothing about these rows is offered for remembering, since names and aliases are recognized anyway.
+
+The form's description says which rows are linked for you. A riff's saved line linked this way is written as linked, not back as it was saved.
+
+Fixed the same day: a row linked with words beside the link (`Cognac (Courvoisier VS)` linking only Cognac) colored the whole field as a link, though only Cognac would be saved as one. A text field colors all its text or none, so a linked row whose field isn't focused is drawn as the line reads, in the field's place, with only the link in link color, as Live Preview renders a link until the cursor enters it. Focusing the field shows its plain text to edit. Since the row shows which words are the link, the status line no longer says which words are kept beside it; it names only what the field can't show, such as the note's kind. A "Reads as" preview in the status line and a reworded status sentence were tried first and rejected: both repeated the field's text and confused more than they helped.
 
 ### Keyboard entry
 

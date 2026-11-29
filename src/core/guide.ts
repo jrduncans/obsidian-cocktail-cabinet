@@ -108,6 +108,7 @@ Link what the recipe asks for, no narrower: a type such as London Dry Gin when a
 - ${viewOpenLink('unlinked')} gathers measured lines with no link, grouped by wording, and links a wording across every recipe at once.
 - **Link this ingredient line**, **Edit this ingredient link**, and **Insert ingredient link** work in a recipe's editor, from the command palette or the right-click menu.
 - **Create** items in an ingredient row's ⋯ menu add a missing type, bottle, or other stock without losing your draft.
+- An ingredient written exactly as one note's name or alias, such as \`Punt e Mes\` or \`ango\`, comes into review already linked, with **Unlink** beside it. Lines with other words, such as \`Cognac (Courvoisier VS)\`, get suggestions instead.
 - **Remember** a wording when you link it, such as “rum, such as Coruba” for Aged Jamaican Rum. The next recipe with the same wording comes into review already linked, marked as remembered, and you can unlink it. Remembered wordings are kept in the note's \`${PROP.writtenAs}\` property; edit or remove them there.
 
 ## Tags
@@ -324,7 +325,7 @@ obsidian cocktail-cabinet:link-line path="<recipe>" line=<n> target=<note> [text
 \`\`\`
 
 - \`text\` is the recipe as the source writes it: name, ingredient lines, then Method or Directions and Description headings. Write \`\\n\` for a newline. Put in only what the source says.
-- \`create-recipe\` refuses a filename that already exists and lists recipes with a similar name as \`duplicates\`. It links only wordings listed in exactly one note's \`${PROP.writtenAs}\`; every other line comes back with \`link: null\` and up to three \`suggestions\`.
+- \`create-recipe\` refuses a filename that already exists and lists recipes with a similar name as \`duplicates\`. It links wordings listed in exactly one note's \`${PROP.writtenAs}\`, and wordings that are exactly one note's name or alias, reporting which as \`linkedBy\`; check those links, and fix a wrong one by editing the recipe. Every other line comes back with \`link: null\` and up to three \`suggestions\`.
 - \`link-line\` links one line of the Ingredients list, numbered from 1 as \`create-recipe\` reports it, choosing the link text as the **Link text** setting does (the cabinet name for a name it counts, other words kept beside the link, else the recipe's wording) unless \`text\` is given, which links the whole wording. It refuses a line that's already linked. \`remember\` adds the wording to the note's \`${PROP.writtenAs}\`: only when the user asks.
 - Both write to the vault, so expect the user to approve each call.
 

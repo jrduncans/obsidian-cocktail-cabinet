@@ -3,8 +3,8 @@ import type CocktailCabinetPlugin from '../main';
 import type { CabinetNote } from '../core/schema';
 import { wikiLink } from '../core/schema';
 import { fractionAmount, lineVolumeMl, splitEcho, splitSavedLine } from '../core/recipe-amount';
-import { recipeIngredientNotes, suggestIngredient } from '../core/recipe-import';
-import { defaultLinkSource, nameInWording, savedWordingLink, wordingLink } from '../core/link-text';
+import { exactIngredient, recipeIngredientNotes, suggestIngredient } from '../core/recipe-import';
+import { defaultLinkSource, nameInWording, savedWordingLink, wholeLinkSource, wordingLink } from '../core/link-text';
 import { canRemember, rememberedNote } from '../core/written-as';
 import { addCreateItems, pickIngredient } from './link-choice';
 import { IngredientSuggest } from './ingredient-suggest';
@@ -23,12 +23,17 @@ export interface IngredientRow {
 	original?: string;
 	/** Linked from a remembered wording when the form opened. */
 	remembered?: boolean;
+	/** Linked from a note's exact name or alias when the form opened. */
+	matched?: boolean;
 	/** Remember the row's wording for its note once the form saves. */
 	remember?: boolean;
 }
 
 export interface IngredientOptions {
-	/** Link rows whose wording one note remembers (`cc-written-as`); for new recipes, not saved ones. */
+	/**
+	 * Link rows whose wording one note remembers (`cc-written-as`) or names exactly (its name or an alias);
+	 * for new recipes and one-offs, not saved recipes. See docs/cabinet-design.md#exact-matches.
+	 */
 	linkRemembered?: boolean;
 }
 
@@ -64,8 +69,17 @@ export class RecipeIngredients {
 		if (options.linkRemembered) {
 			for (const row of initial) {
 				if (row.note || /\[\[/.test(row.text)) continue;
-				const note = rememberedNote(row.text, this.notes);
-				if (note) Object.assign(row, { note, remembered: true });
+				const wording = row.text.trim();
+				const remembered = rememberedNote(wording, this.notes);
+				const note = remembered ?? exactIngredient(wording, this.notes);
+				if (!note) continue;
+				// A remembered wording keeps its words; an exact name follows the Link text setting, as a pick would.
+				const link = remembered
+					? { before: '', text: wording, after: '' }
+					: wordingLink(wording, note, wholeLinkSource(wording, note, plugin.settings.linkText));
+				Object.assign(row, { note, ...link, said: wording, remembered: !!remembered, matched: !remembered });
+				// Linking changed the line, so a riff's row isn't written back as it was saved.
+				delete row.original;
 			}
 		}
 		new Setting(container).setName('Ingredients').setHeading();
@@ -145,7 +159,33 @@ export class RecipeIngredients {
 		/** Unlinked wording with no suggestions: the line under the row points to ⋯ for creating a note. */
 		let unmatched = false;
 		const amountInput = new TextComponent(line);
-		const nameInput = new TextComponent(line);
+		const nameField = line.createDiv({ cls: 'cocktail-cabinet-ingredient-field' });
+		const nameInput = new TextComponent(nameField);
+		/**
+		 * A text field colors all its text or none, so an unfocused linked row is drawn over the field as the
+		 * line reads, with only the link in link color; focusing the field shows its plain text to edit.
+		 */
+		const rendered = nameField.createDiv({
+			cls: 'cocktail-cabinet-ingredient-rendered',
+			attr: { 'aria-hidden': 'true' },
+		});
+		const render = () => {
+			rendered.empty();
+			if (!data.note) return;
+			rendered.appendText(data.before ?? '');
+			rendered.createSpan({ cls: 'cocktail-cabinet-ingredient-link', text: data.text });
+			rendered.appendText(data.after ?? '');
+			// Laid out as the field's own text, whatever the theme sets.
+			const style = getComputedStyle(nameInput.inputEl);
+			rendered.setCssStyles({
+				font: style.font,
+				letterSpacing: style.letterSpacing,
+				borderWidth: style.borderWidth,
+				paddingLeft: style.paddingLeft,
+				paddingRight: style.paddingRight,
+				lineHeight: `${nameInput.inputEl.clientHeight}px`,
+			});
+		};
 		const describe = () => {
 			const unit = this.plugin.settings.volumeUnit;
 			const ml = data.amount.trim() ? lineVolumeMl(`${data.amount} x`, unit) : null;
@@ -159,7 +199,7 @@ export class RecipeIngredients {
 			const parts = [
 				editingAmount && volume ? `Reads as ${volume}.` : '',
 				data.note
-					? `Linked to ${data.note.kind}: ${data.note.name}${data.remembered ? ', from a remembered wording' : ''}.`
+					? `Linked to ${data.note.kind}: ${data.note.name}${data.remembered ? ', from a remembered wording' : data.matched ? ', an exact match' : ''}.`
 					: /\[\[/.test(data.text)
 						? 'Existing Markdown links kept as written.'
 						: '',
@@ -169,16 +209,14 @@ export class RecipeIngredients {
 					: '',
 				unmatched ? 'No matching note; ⋯ can create one.' : '',
 			];
-			const beside = [data.before, data.after].map((part) => part?.trim()).filter(Boolean);
-			if (data.note && beside.length)
-				parts.splice(1, 0, `${beside.map((part) => `“${part}”`).join(' and ')} kept beside the link.`);
 			status.setText(parts.filter(Boolean).join(' '));
 		};
 		/** Offer to remember the wording for a note linked in this form, unless it's already recognized. */
 		const offerRemember = () => {
 			rememberEl.empty();
 			const loaded = this.loaded.get(data);
-			const linkedHere = data.note && !data.remembered && (!loaded || loaded.note !== data.note.path);
+			const linkedHere =
+				data.note && !data.remembered && !data.matched && (!loaded || loaded.note !== data.note.path);
 			if (!linkedHere || !canRemember(said(data), data.note!)) {
 				data.remember = false;
 				return;
@@ -204,14 +242,26 @@ export class RecipeIngredients {
 				: wording
 					? wordingLink(wording, note, defaultLinkSource(wording, note, this.plugin.settings.linkText))
 					: { before: '', text: note.name, after: '' };
-			Object.assign(data, { note, ...link, said: search ? undefined : wording, remembered: false });
+			Object.assign(data, {
+				note,
+				...link,
+				said: search ? undefined : wording,
+				remembered: false,
+				matched: false,
+			});
 			nameInput.setValue(shown(data));
 			keepText = false;
 			refresh();
 		};
 		const unlink = () => {
 			data.text = plainIngredient(shown(data)).trim();
-			Object.assign(data, { note: undefined, before: undefined, after: undefined, remembered: false });
+			Object.assign(data, {
+				note: undefined,
+				before: undefined,
+				after: undefined,
+				remembered: false,
+				matched: false,
+			});
 			nameInput.setValue(data.text);
 			keepText = true;
 			refresh();
@@ -266,8 +316,15 @@ export class RecipeIngredients {
 			offerRemember();
 			suggestions.empty();
 			wrapper.toggleClass('is-linked', !!data.note);
+			render();
 			if (data.note) {
 				adoptButtons(data.note);
+				// Linked without asking, so undoing it is one step rather than a trip to ⋯.
+				if (data.remembered || data.matched)
+					new ButtonComponent(suggestions)
+						.setButtonText('Unlink')
+						.setTooltip('Keep this ingredient as plain text')
+						.onClick(unlink);
 				return;
 			}
 			if (!candidates.length) return;
@@ -319,6 +376,7 @@ export class RecipeIngredients {
 				data.text = value;
 				Object.assign(data, { note: undefined, before: undefined, after: undefined, said: undefined });
 				data.remembered = false;
+				data.matched = false;
 				keepText = false;
 				refresh();
 			});

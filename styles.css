@@ -42,7 +42,39 @@
 	align-items: center;
 	gap: var(--size-4-2);
 }
-.cocktail-cabinet-ingredient.is-linked .cocktail-cabinet-ingredient-input {
+.cocktail-cabinet-ingredient-field {
+	position: relative;
+	flex: 3 1 10rem;
+	min-width: 0;
+}
+.cocktail-cabinet-ingredient-field .cocktail-cabinet-ingredient-input {
+	width: 100%;
+}
+/* An unfocused linked row: the field's text hidden, and the line drawn over it with only the link colored. */
+.cocktail-cabinet-ingredient-rendered {
+	display: none;
+	position: absolute;
+	inset: 0;
+	box-sizing: border-box;
+	border-style: solid;
+	border-color: transparent;
+	padding-top: 0;
+	padding-bottom: 0;
+	overflow: hidden;
+	white-space: pre;
+	text-overflow: ellipsis;
+	color: var(--text-normal);
+	pointer-events: none;
+}
+.cocktail-cabinet-ingredient.is-linked .cocktail-cabinet-ingredient-input:not(:focus) {
+	color: transparent;
+}
+.cocktail-cabinet-ingredient.is-linked
+	.cocktail-cabinet-ingredient-input:not(:focus)
+	+ .cocktail-cabinet-ingredient-rendered {
+	display: block;
+}
+.cocktail-cabinet-ingredient-link {
 	color: var(--link-color);
 }
 .cocktail-cabinet-ingredient-status:empty {
@@ -92,16 +124,12 @@
 	flex: 1 1 6rem;
 	min-width: 0;
 }
-.cocktail-cabinet-ingredient-input {
-	flex: 3 1 10rem;
-	min-width: 0;
-}
 /* Phones: the name gets its own row, so the amount is wide enough to read. */
 @media (max-width: 40rem) {
 	.cocktail-cabinet-ingredient-line {
 		flex-wrap: wrap;
 	}
-	.cocktail-cabinet-ingredient-line .cocktail-cabinet-ingredient-input {
+	.cocktail-cabinet-ingredient-line .cocktail-cabinet-ingredient-field {
 		order: 1;
 		flex-basis: 100%;
 	}
