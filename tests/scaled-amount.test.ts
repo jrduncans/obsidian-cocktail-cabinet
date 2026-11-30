@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scaledLine } from '../src/core/scaled-amount';
+import { scaledLine, splitAmounts, volumeAmount } from '../src/core/scaled-amount';
+import { recipeVolumeMl } from '../src/core/recipe-amount';
 
 void test('one serving, or no usable count, leaves the line as written', () => {
 	assert.equal(scaledLine('3/4 oz [[Lime Juice]]', 1), '3/4 oz [[Lime Juice]]');
@@ -36,4 +37,27 @@ void test('a singular unit takes its plural above one', () => {
 void test('a line with no amount it reads gains a multiplier', () => {
 	assert.equal(scaledLine('Garnish: lime wheel', 2), 'Garnish: lime wheel × 2');
 	assert.equal(scaledLine('1 egg white', 1.5), '1 egg white × 1½');
+});
+
+void test('a volume is written in the preferred unit and reads back to the same pour', () => {
+	const ml = recipeVolumeMl('1 1/2 oz')!;
+	assert.equal(volumeAmount(ml, 'oz'), '1½ oz');
+	assert.equal(volumeAmount(ml, 'ml'), '44.4 ml');
+	assert.equal(volumeAmount(30, 'ml'), '30 ml');
+	assert.equal(volumeAmount(recipeVolumeMl('3/4 oz')!, 'oz'), '¾ oz');
+	assert.equal(volumeAmount(30, 'oz'), '1.01 oz');
+	assert.ok(Math.abs(recipeVolumeMl(volumeAmount(ml, 'oz'))! - ml) < 1e-9);
+});
+
+void test('a split starts in amounts a jigger measures, adding up to the line', () => {
+	const oz = (amount: string) => recipeVolumeMl(amount)!;
+	assert.deepEqual(splitAmounts(oz('3/4 oz'), 'oz'), ['½ oz', '¼ oz']);
+	assert.deepEqual(splitAmounts(oz('1 1/2 oz'), 'oz'), ['¾ oz', '¾ oz']);
+	assert.deepEqual(splitAmounts(oz('1 oz'), 'oz'), ['½ oz', '½ oz']);
+	assert.deepEqual(splitAmounts(oz('1 1/4 oz'), 'oz'), ['¾ oz', '½ oz']);
+	assert.deepEqual(splitAmounts(oz('7/8 oz'), 'oz'), ['½ oz', '⅜ oz']);
+	assert.deepEqual(splitAmounts(oz('1/4 oz'), 'oz'), ['⅛ oz', '⅛ oz']);
+	assert.deepEqual(splitAmounts(45, 'ml'), ['25 ml', '20 ml']);
+	assert.deepEqual(splitAmounts(30, 'ml'), ['15 ml', '15 ml']);
+	assert.deepEqual(splitAmounts(7.5, 'ml'), ['3.8 ml', '3.8 ml']);
 });
