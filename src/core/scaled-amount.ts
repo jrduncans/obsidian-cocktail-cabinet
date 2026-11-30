@@ -1,4 +1,5 @@
 import { NUMBER, splitSavedLine } from './recipe-amount';
+import type { VolumeUnit } from './recipe-amount';
 
 /**
  * An ingredient line's amount for several servings, for pouring from the log review: every number in the
@@ -20,6 +21,29 @@ export function scaledLine(text: string, servings: number): string {
 		return scaledNumber(quantity * servings, !metric);
 	});
 	return `${pluralUnits(scaled)} ${wording}`;
+}
+
+const ML_PER_OZ = 29.5735295625;
+
+/**
+ * A volume written in the reader's unit, as a split part starts: `1½ oz` (fraction characters where exact,
+ * else up to two decimals) or `44.4 ml`. `recipeVolumeMl` reads it back to the same pour.
+ */
+export function volumeAmount(ml: number, unit: VolumeUnit): string {
+	if (unit === 'ml') return `${Number(ml.toFixed(1))} ml`;
+	return `${scaledNumber(Number((ml / ML_PER_OZ).toFixed(6)))} oz`;
+}
+
+/**
+ * A line split in two as a starting point, in amounts a jigger measures: whole quarter ounces (¾ oz is
+ * ½ oz and ¼ oz) or whole 5 mL, the larger part first, adding up to the line. A line too small to split
+ * that way is halved.
+ */
+export function splitAmounts(ml: number, unit: VolumeUnit): [string, string] {
+	const step = unit === 'ml' ? 5 : ML_PER_OZ / 4;
+	const first = Math.ceil((ml / 2 - 1e-6) / step) * step;
+	const parts: [number, number] = ml >= 2 * step - 1e-6 ? [first, ml - first] : [ml / 2, ml / 2];
+	return [volumeAmount(parts[0], unit), volumeAmount(parts[1], unit)];
 }
 
 const FRACTIONS: Record<string, number> = { '¼': 1 / 4, '½': 1 / 2, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3 };
