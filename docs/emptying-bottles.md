@@ -1,6 +1,6 @@
 # Emptying bottles and splitting lines
 
-Drafted on 2026-11-30 from a conversation the same day. The situations and directions below are agreed; the details are [open](#open-questions). The split's starting amounts were built the same day.
+Drafted on 2026-11-30 from a conversation the same day. The situations, directions, and [build design](#build-design) were agreed the same day, and the split's starting amounts built.
 
 ## Why
 
@@ -50,14 +50,121 @@ Agreed 2026-11-30 as the direction; details follow in the build design.
 - **One choice: empty this bottle.** Each mL source in the review can be marked as emptied by this drink, whether the record says it's short (2), says there's more (3), or you're finishing it off (4). It's offered on any mL source, not only a short one, and suggested on a short one. It replaces **Use what's left** and the “rest” keyword, so “finish” means one thing in the review.
 - **Ran out, topped up from another.** For situation 5, the first bottle is marked emptied with the amount it gave, starting from what the record says is open, and the topper takes the line minus that. You adjust whichever side you're surer of; the plugin does the subtraction.
 - **A running total on splits.** While the parts are edited, the split shows how they compare with the line, such as “1¼ of 1½ oz”, marked when they don't add up.
-- **Edit stock in the review is for missing stock.** It stays on short or out sources, for situation 1, with a label saying so (such as **Fix stock**), and comes off rows that aren't short. Emptying a bottle while pouring is the choice above, not a stock edit.
+- **Edit stock in the review is for missing stock.** It stays on short or out sources, for situation 1, with a label saying so (such as **Fix stock**), and comes off rows that aren't short. Emptying a bottle while pouring is the choice above, not a stock edit. Revised in the build design: a short bottle asks how much is left now, which covers missing stock too, so **Edit stock** leaves the review.
 
-## Open questions
+## Build design
 
-To settle once the directions are built out:
+Agreed 2026-11-30, after two drafts the same day. The first put an Empty checkbox column in the Stock table, with **Empty it** and **Fix stock…** on short sources, and **Ran out, topped up from…** as another item in the bottle picker. It named what each control did to the record, not what happened at the counter, so none of it read clearly: what “Empty it” or a checkbox beside a stock row would do wasn't plain. The second moved everything to the ingredient row but mixed choices with what happened in one menu, and its short-bottle answers described the record (“I have more than that”). This one keeps two rules:
 
-1. **What counts as poured when a bottle is emptied.** The line as written, or what the record held? [Short pours](cabinet-design.md#short-pours) chose the line as written for the daily entry and the alcohol estimate, with stock taking what the source held. Whether that holds when the record says there's more (3, 4) is open: in 4 the extra may go into the drink.
-2. **Sealed spares.** Should emptying a bottle ever open and empty its sealed spares, as **Use what's left** does now? **Finished** leaves them alone.
-3. **Splits that don't add up.** Block, warn, or allow? Allowing covers making a drink stronger on purpose.
-4. **Where the topper's amount lives.** Whether one part can always take whatever the others leave, beyond the ran-out case.
-5. **Buttons, not keywords.** A typed word is hard to discover, above all on mobile; the choices should be controls in the review.
+- **Ask on the ingredient's row**, where you're looking while you tick lines off, at the moment it matters. The Stock table is a read-only summary.
+- **Ask about the bottle as it is now**, after pouring, in words about the bottle in front of you, never the record. Each answer says on the row what it will write.
+
+### The row menu
+
+Every measured row gets a ⋯ menu, like the recipe form's ingredient rows, in two groups:
+
+```
+1½ oz Aged Rum                      [Smith & Cross ▾]  [⋯]
+                                     How to pour it
+                                       Split between bottles
+                                       Don't take it from my stock
+                                     The bottle now
+                                       It's empty now
+                                       It ran out partway, so I topped up…
+```
+
+- **The bottle picker only picks the bottle**: bottles, likely substitutes, and **Other bottle…**. **Split between bottles…** and **Don't subtract** move out of it into the menu, the second renamed **Don't take it from my stock**.
+- **“How to pour it”** holds choices, so its items are plain verbs. **“The bottle now”** holds what you found after pouring.
+
+### Splits
+
+Choosing **Split between bottles** replaces the row's picker with a bottle and an amount per part, so a picker and a split are never shown together:
+
+```
+1½ oz Aged Rum                                          [⋯]
+   [Appleton 12 ▾]      [ ¾ oz ]  ✕
+   [Smith & Cross ▾]    [ ¾ oz ]  ✕
+   1½ of 1½ oz · Add bottle · Use one bottle
+```
+
+- **Starting amounts** are as [built](#built-where-a-split-starts). The first part's bottle is the one that was selected.
+- **Two parts keep adding up.** Typing an amount in one sets the other to what's left of the line, until you've typed in both. With three or more, nothing changes on its own. Amounts are per serving.
+- **The total** compares the parts with the line, such as “1¼ of 1½ oz, ¼ oz under”, marked when they don't add up. It doesn't block logging: a stronger pour can be on purpose.
+- **Use one bottle** goes back to the picker with the first part's bottle.
+
+### It ran out partway
+
+**It ran out partway, so I topped up…** makes the same two-part layout, with the first bottle tagged “empty now”:
+
+```
+1½ oz Aged Rum                                          [⋯]
+   [Appleton 12 ▾]      [ ½ oz ]  empty now
+   [Smith & Cross ▾]    [ 1 oz ]  ✕
+   1½ of 1½ oz
+```
+
+- **The first part** is the bottle that was selected. Its amount starts at what the record says is open, divided by servings, rounded to the nearest ¼ oz or 5 mL, and no more than the line.
+- **The second part's** bottle picker opens; its amount is the rest of the line. Either amount can be changed, and the other follows.
+- **The emptied bottle's amount doesn't change its stock**, which goes to empty either way. It says how much of the drink came from it, for the topper and the alcohol estimate.
+
+### It's empty now
+
+From the menu, or from the offer below, the row says what it will write, with a way back:
+
+```
+⅔ oz Falernum                      [Velvet Falernum ▾]  [⋯]
+   Velvet Falernum will be set to empty.  Not empty
+```
+
+- **What it writes.** The open bottle goes to 0 mL, or other stock in mL to 0. Sealed bottles stay sealed, and none is opened for that bottle, whatever the line needs.
+- **It's about the bottle**, so another row using the same bottle shows the same line, and **Not empty** on either takes it back. It empties the bottle once, whatever the servings.
+- **A bottle with sealed spares** whose open one can't cover the pour isn't short: logging opens a spare, as now, which is usually what happened. **It's empty now** says it didn't.
+
+### A pour that leaves only a little
+
+When the pour would leave ½ oz (15 mL) or less in a bottle with no sealed spares, the row offers to finish it, for situation 4:
+
+```
+⅔ oz Falernum                      [Velvet Falernum ▾]  [⋯]
+   Leaves 3 mL in the bottle.  It's empty now
+```
+
+### A short bottle
+
+When the record says a bottle can't cover its pour and there are no sealed spares, the row asks instead of showing an error:
+
+```
+1 oz Orgeat                           [House Orgeat ▾]  [⋯]
+   Your records show 10 mL of House Orgeat, less than the 30 mL this calls for.
+   How much is left now?
+   ( ) None, it's empty
+   ( ) Some: [    ] mL
+   ( ) It ran out partway, so I topped up…
+```
+
+- **None, it's empty** is **It's empty now** (situation 2).
+- **Some** sets what's left after the pour, for stock the record was missing (situation 1): percent full for a bottle, as **Edit stock** takes it, mL for other stock. The row says “House Orgeat will be set to 15 mL.”
+- **It ran out partway** makes the split above (situation 5).
+- **Logging waits for an answer**, as it waits for a bottle to be selected.
+
+### What leaves
+
+**Use what's left**, the error rows with **Edit stock**, the gauge button on Stock rows, and the “rest” keyword with its hint. **Edit stock** stays on the bottle's own note. Splits aren't saved, so nothing needs migrating.
+
+### Decisions
+
+1. **What counts as poured.** The line as written, for the daily entry and the alcohol estimate, as [short pours](cabinet-design.md#short-pours) decided; for a split, the parts' amounts. Stock takes what the record held, or is set to what you said is left. In situation 4 the few mL of extra may go into the drink, but it's small and nobody measures it.
+2. **Sealed spares.** Never opened or emptied by **It's empty now**. **Use what's left** opened and emptied them when too few covered the pour; emptying sealed bottles is a correction for **Edit stock**.
+3. **Splits that don't add up.** Marked, not blocked.
+4. **Where the topper's amount lives.** In whichever of two parts you didn't type. A part that always takes the rest was rejected as a second way to do the same thing.
+5. **Controls, not keywords.**
+6. **The finish-off offer** shows at ½ oz or 15 mL left. To revisit once it's been used.
+
+### Related fix
+
+The alcohol estimate reads a split line as all from its first part's source. It should weigh each part by its amount. That belongs in slice 2.
+
+### Slices
+
+1. **The bottle now.** The row menu, **It's empty now** and its row line, the finish-off offer, the short-bottle question, and removing **Use what's left**, the error rows' **Edit stock**, the Stock rows' gauge, and “rest”. Update [features](features.md), the guide, and [short pours](cabinet-design.md#short-pours) with a pointer here.
+2. **Splits.** Parts replacing the picker, two-part splits that keep adding up, the total, **Use one bottle**, **It ran out partway**, and the estimate weighing each part.
