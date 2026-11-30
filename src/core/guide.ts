@@ -174,13 +174,26 @@ On a bottle, other stock, type, or family, **What can I make with this?** narrow
 On a recipe, **Log this cocktail** (the glass in the note's header) records that you made it:
 
 - **Ingredients** lists every line in the recipe's order, with amounts for the servings you choose. Open it before you start mixing and tick each line as you add it, or select its name, to keep your place. Ticks are only a guide: they don't change what's logged.
-- For each measured, linked line, pick the bottle or other stock you poured; a single match is picked for you. **Don't subtract** skips a line.
+- For each measured, linked line, pick the bottle or other stock you poured; a single match is picked for you. The row's ⋯ menu has the rest: see **When a pour doesn't go to plan** below.
 - A line giving both ounces and mL, such as “1 oz (30 ml)” or “1 oz / 30 ml”, pours the ounces. The **Amounts given in oz and mL** setting can choose mL instead.
-- The stock table shows what each bottle loses and keeps. The open bottle is used first, then a sealed one. If a bottle's stock is out of date, fix it from the table without leaving.
+- The stock table shows what each bottle loses and keeps. The open bottle is used first, then a sealed one.
 - Choose the date (today by default) and servings. Logging adds “Made a Daiquiri.” to that day's daily note, using the Daily notes core plugin's settings.
 - It records **Last used** on what you poured and **Last made** and **Times made** on the recipe.
 
 **Undo last log**, or **Undo** in the notice after logging, puts back what the last log changed. The last 10 logs are kept.
+
+## When a pour doesn't go to plan
+
+Tell the log what happened with the ⋯ menu on the ingredient's row. The drink is logged as the recipe says either way; only your stock changes.
+
+- **You emptied the bottle.** Select **It's empty now**. It's set to empty, whatever your records said it held.
+- **There's a splash left.** When a pour would leave only a few mL, the row says so and offers **It's empty now**, so you can finish it off instead of putting it back.
+- **Your records say there isn't enough.** The row asks how much is left now. Answer **None, it's empty**, or **Some** with how full it is now (when you had more than your records showed), or **It ran out partway, so I topped up…**.
+- **It ran out mid-pour, and you topped up from another bottle.** Select **It ran out partway, so I topped up…**, then pick the bottle you topped up from. The first bottle is marked empty and starts at about what your records said it had; the second takes the rest. The two amounts are linked, so change whichever you're surer of and the other follows.
+- **You poured from two bottles on purpose**, such as half each of two rums. Select **Split between bottles**. It starts with amounts that add up to the line, in quarter ounces or 5 mL; change them as you like. The total underneath says when they don't add up, which is fine for a stronger or lighter pour. Select the link beside the amounts to tie them together.
+- **It didn't come from your stock**, such as a bottle at a friend's. Select **Don't take it from my stock**.
+
+To correct a bottle's stock any other time, use **Edit stock** on its note.
 
 ## One-off drinks
 

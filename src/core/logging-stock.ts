@@ -10,24 +10,31 @@ export interface StockChange {
 	consumedMl: number;
 	updates: Record<string, number>;
 	opened: number;
-	/** Took everything the source held, short of what was poured: **Use what's left**. */
+	/** Emptied by **It's empty now**: `consumedMl` is what the record held. */
 	finished?: boolean;
+	/** Set to the amount left that you gave, answering “How much is left now?”: `consumedMl` is what was poured. */
+	set?: boolean;
 }
 export interface DrawdownPlan {
 	changes: StockChange[];
 	errors: string[];
 	/**
-	 * Sources whose stock can't cover their pours, with their error; editing their stock may fix it.
-	 * `short` when the source holds too little, so **Use what's left** can take what it has.
+	 * Sources whose stock can't cover their pours, with their error.
+	 * `short` when the source holds too little, so the review asks how much is left now.
 	 */
-	blocked: { path: string; error: string; short: boolean }[];
+	blocked: { path: string; error: string; short: boolean; neededMl: number }[];
 }
-/** `rest` takes everything open in a bottle, or all of other stock's amount, whatever the servings: finishing it off. */
 export interface SelectedPour {
 	path: string;
 	ml: number;
-	rest?: boolean;
 }
+/**
+ * What you said about a bottle after pouring (docs/emptying-bottles.md): `'empty'`, or the mL left. Either
+ * replaces the drawdown: the open bottle or other stock is set to it, and no sealed bottle is opened.
+ */
+export type StockAfter = 'empty' | number;
+/** A pour leaving this much or less, with nothing sealed, offers **It's empty now**: about ½ oz. */
+export const NEARLY_EMPTY_ML = 15;
 const EPSILON = 1e-8;
 
 /** A source holds less than its pours; **Use what's left** can take what it has instead. */
@@ -109,11 +116,18 @@ export function bottleStockText(open: number | null, unopened: number | null, vo
 	return parts.join(', ') || 'None';
 }
 
-/** What's left to pour without opening another bottle; 0 when it can't be read. */
-function openMl(source: StockSource): number {
-	if (source.fields[PROP.stockTracking] !== 'volume') return 0;
-	const value = source.fields[source.note.kind === 'bottle' ? PROP.open : PROP.remaining];
-	return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+/** What the record says is open: the open bottle, or other stock's amount; sealed bottles aren't counted. */
+export function openNowMl(source: StockSource): number {
+	return quantity(source.fields, source.note.kind === 'bottle' ? PROP.open : PROP.remaining) ?? 0;
+}
+
+/** Everything the record says a source holds: the open bottle and any sealed ones, or other stock's amount. */
+export function heldMl(source: StockSource): number {
+	const fields = source.fields;
+	if (source.note.kind !== 'bottle') return quantity(fields, PROP.remaining) ?? 0;
+	const open = quantity(fields, PROP.open) ?? 0;
+	const unopened = quantity(fields, PROP.unopened, true) ?? 0;
+	return open + unopened * (quantity(fields, PROP.volume) ?? 0);
 }
 
 function drawdown(source: StockSource, consumedMl: number): StockChange {
@@ -150,59 +164,53 @@ function drawdown(source: StockSource, consumedMl: number): StockChange {
 	};
 }
 
-/**
- * **Use what's left**: pour as usual when the source has enough, otherwise take everything it holds
- * (the open bottle and any sealed ones, or other stock's whole amount) and leave it at 0.
- */
-function finishOff(source: StockSource, consumedMl: number): StockChange {
-	try {
-		return drawdown(source, consumedMl);
-	} catch (error) {
-		if (!(error instanceof ShortError)) throw error;
-	}
+/** The open bottle, or other stock, set to what you said is left after pouring; sealed bottles stay sealed. */
+function setStock(source: StockSource, after: StockAfter, pouredMl: number): StockChange {
 	const fields = source.fields;
-	if (source.note.kind === 'ingredient') {
-		const remaining = quantity(fields, PROP.remaining) ?? 0;
-		return { source, consumedMl: remaining, updates: { [PROP.remaining]: 0 }, opened: 0, finished: true };
+	if (fields[PROP.kind] !== source.note.kind) throw new Error('No longer a bottle or other stock.');
+	if (fields[PROP.stockTracking] !== 'volume') throw new Error('Not tracked in mL.');
+	const key = source.note.kind === 'bottle' ? PROP.open : PROP.remaining;
+	const held = quantity(fields, key) ?? 0;
+	if (after === 'empty') return { source, consumedMl: held, updates: { [key]: 0 }, opened: 0, finished: true };
+	const volume = source.note.kind === 'bottle' ? quantity(fields, PROP.volume) : null;
+	if (!Number.isFinite(after) || after < 0) throw new Error('Enter how much is left, 0 or more.');
+	if (volume !== null && after > volume + EPSILON)
+		throw new Error(`That's more than the bottle holds (${formatMl(volume)} mL).`);
+	return { source, consumedMl: pouredMl, updates: { [key]: after }, opened: 0, set: true };
+}
+
+/**
+ * The mL a change leaves in a bottle with nothing sealed, or in other stock, when that's little enough to
+ * offer **It's empty now** (more than 0 and at most `NEARLY_EMPTY_ML`); otherwise `null`.
+ */
+export function nearlyEmpty(change: StockChange): number | null {
+	if (change.finished || change.set) return null;
+	const kind = change.source.note.kind;
+	const left = change.updates[kind === 'bottle' ? PROP.open : PROP.remaining];
+	if (left === undefined || !(left > EPSILON) || left > NEARLY_EMPTY_ML + EPSILON) return null;
+	if (kind === 'bottle') {
+		const unopened = change.updates[PROP.unopened] ?? quantity(change.source.fields, PROP.unopened, true) ?? 0;
+		if (unopened > 0) return null;
 	}
-	const open = quantity(fields, PROP.open) ?? 0;
-	const unopened = quantity(fields, PROP.unopened, true) ?? 0;
-	// drawdown has already refused a sealed bottle of unknown size, so volume is known when there are any.
-	const volume = quantity(fields, PROP.volume) ?? 0;
-	return {
-		source,
-		consumedMl: open + unopened * volume,
-		updates: { [PROP.open]: 0, [PROP.unopened]: 0 },
-		opened: unopened,
-		finished: true,
-	};
+	return left;
 }
 
 /**
  * Aggregate each source before arithmetic. Any error invalidates the entire plan.
- * Sources in `finish` take what they hold when it isn't enough (see `finishOff`).
+ * Sources in `after` are set to what you said is left instead of drawn down (see `setStock`).
  */
 export function planDrawdown(
 	sources: readonly StockSource[],
 	pours: readonly SelectedPour[],
 	servings: number,
-	finish: ReadonlySet<string> = new Set(),
+	after: ReadonlyMap<string, StockAfter> = new Map(),
 ): DrawdownPlan {
 	if (!Number.isFinite(servings) || servings <= 0)
 		return { changes: [], errors: ['Enter more than 0 servings.'], blocked: [] };
 	const totals = new Map<string, number>();
 	const errors: string[] = [];
 	for (const pour of pours) {
-		const source = pour.rest ? sources.find((item) => item.note.path === pour.path) : undefined;
-		if (pour.rest && !source) {
-			errors.push(`${pour.path}: Moved or deleted. Select another.`);
-			continue;
-		}
-		const ml = source ? openMl(source) : pour.ml * servings;
-		if (source && !(ml > 0)) {
-			errors.push(`${source.note.name}: Nothing open to finish.`);
-			continue;
-		}
+		const ml = pour.ml * servings;
 		if (!Number.isFinite(ml) || ml <= 0) {
 			errors.push('Invalid amount.');
 			continue;
@@ -216,11 +224,12 @@ export function planDrawdown(
 		try {
 			if (!source) throw new Error('Moved or deleted. Select another.');
 			if (!Number.isFinite(ml)) throw new Error('Too many servings.');
-			changes.push(finish.has(path) ? finishOff(source, ml) : drawdown(source, ml));
+			const told = after.get(path);
+			changes.push(told === undefined ? drawdown(source, ml) : setStock(source, told, ml));
 		} catch (error) {
 			const message = `${source?.note.name ?? path}: ${error instanceof Error ? error.message : 'Couldn’t calculate.'}`;
 			errors.push(message);
-			if (source) blocked.push({ path, error: message, short: error instanceof ShortError });
+			if (source) blocked.push({ path, error: message, short: error instanceof ShortError, neededMl: ml });
 		}
 	}
 	return { changes, errors, blocked };

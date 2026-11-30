@@ -30,8 +30,18 @@ const ML_PER_OZ = 29.5735295625;
  * else up to two decimals) or `44.4 ml`. `recipeVolumeMl` reads it back to the same pour.
  */
 export function volumeAmount(ml: number, unit: VolumeUnit): string {
-	if (unit === 'ml') return `${Number(ml.toFixed(1))} ml`;
-	return `${scaledNumber(Number((ml / ML_PER_OZ).toFixed(6)))} oz`;
+	return `${volumeNumber(ml, unit)} ${unit}`;
+}
+
+/** A volume's number in the reader's unit, as `volumeAmount` writes it, without the unit. */
+export function volumeNumber(ml: number, unit: VolumeUnit): string {
+	if (unit === 'ml') return String(Number(ml.toFixed(1)));
+	return scaledNumber(Number((ml / ML_PER_OZ).toFixed(6)));
+}
+
+/** The jigger step splits use: a quarter ounce, or 5 mL. */
+export function jiggerStepMl(unit: VolumeUnit): number {
+	return unit === 'ml' ? 5 : ML_PER_OZ / 4;
 }
 
 /**
@@ -40,7 +50,7 @@ export function volumeAmount(ml: number, unit: VolumeUnit): string {
  * that way is halved.
  */
 export function splitAmounts(ml: number, unit: VolumeUnit): [string, string] {
-	const step = unit === 'ml' ? 5 : ML_PER_OZ / 4;
+	const step = jiggerStepMl(unit);
 	const first = Math.ceil((ml / 2 - 1e-6) / step) * step;
 	const parts: [number, number] = ml >= 2 * step - 1e-6 ? [first, ml - first] : [ml / 2, ml / 2];
 	return [volumeAmount(parts[0], unit), volumeAmount(parts[1], unit)];

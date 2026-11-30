@@ -20,6 +20,7 @@ try {
 		'web-recipe.test',
 		'recipe-draft.test',
 		'logging.test',
+		'split-parts.test',
 		'subtypes.test',
 		'availability.test',
 		'catalog-sync.test',
