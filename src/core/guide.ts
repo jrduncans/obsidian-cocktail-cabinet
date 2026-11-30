@@ -173,6 +173,7 @@ On a bottle, other stock, type, or family, **What can I make with this?** narrow
 
 On a recipe, **Log this cocktail** (the glass in the note's header) records that you made it:
 
+- **Ingredients** lists every line in the recipe's order, with amounts for the servings you choose. Open it before you start mixing and tick each line as you add it, or select its name, to keep your place. Ticks are only a guide: they don't change what's logged.
 - For each measured, linked line, pick the bottle or other stock you poured; a single match is picked for you. **Don't subtract** skips a line.
 - A line giving both ounces and mL, such as “1 oz (30 ml)” or “1 oz / 30 ml”, pours the ounces. The **Amounts given in oz and mL** setting can choose mL instead.
 - The stock table shows what each bottle loses and keeps. The open bottle is used first, then a sealed one. If a bottle's stock is out of date, fix it from the table without leaving.

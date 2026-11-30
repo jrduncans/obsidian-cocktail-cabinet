@@ -28,6 +28,7 @@ try {
 		'unlinked-lines.test',
 		'link-text.test',
 		'tidy-recipe.test',
+		'scaled-amount.test',
 		'hierarchy.test',
 		'logging-store.test',
 		'vault-install.test',

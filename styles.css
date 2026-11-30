@@ -382,6 +382,25 @@
 	height: auto;
 	font-size: var(--font-ui-smaller);
 }
+/* Log review: tick each ingredient off while making the drink; the name ticks it too. */
+.cocktail-cabinet-log-row .setting-item-info {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	column-gap: var(--size-4-3);
+	align-items: center;
+	cursor: pointer;
+}
+.cocktail-cabinet-log-row .setting-item-info > :not(.cocktail-cabinet-log-check) {
+	grid-column: 2;
+}
+.cocktail-cabinet-log-check {
+	grid-row: 1;
+	margin: 0;
+}
+.cocktail-cabinet-log-row.is-checked .setting-item-name {
+	text-decoration: line-through;
+	color: var(--text-muted);
+}
 .cocktail-cabinet-modal .cocktail-cabinet-form .cocktail-cabinet-log-part {
 	border-top: 0;
 	padding-block: var(--size-4-1);
@@ -744,9 +763,10 @@
 .is-mobile .cocktail-cabinet-log-link {
 	min-height: var(--input-height);
 }
+/* Obsidian sizes a checkbox and draws its tick from --checkbox-size, so both grow together. */
+.is-mobile .cocktail-cabinet-log-check,
 .is-mobile .cocktail-cabinet-purchase-check {
-	width: var(--size-4-6);
-	height: var(--size-4-6);
+	--checkbox-size: var(--size-4-6);
 }
 
 /* Links that open a cabinet view stay in Obsidian, so they don't get the external-link icon. */

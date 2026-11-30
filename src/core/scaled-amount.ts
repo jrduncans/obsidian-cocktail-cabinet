@@ -1,0 +1,94 @@
+import { NUMBER, splitSavedLine } from './recipe-amount';
+
+/**
+ * An ingredient line's amount for several servings, for pouring from the log review: every number in the
+ * leading amount is multiplied, so `¾ oz (22.5 ml)` for three is `2¼ oz (67.5 ml)` and `1–2 dashes` for two
+ * is `2–4 dashes`. A line with no amount it reads keeps its wording and gains `× 2`. One serving, or a
+ * serving count that isn't a positive number, leaves the line as written.
+ */
+export function scaledLine(text: string, servings: number): string {
+	if (servings === 1 || !Number.isFinite(servings) || servings <= 0) return text;
+	const { amount, text: wording } = splitSavedLine(text);
+	if (!amount) return `${text} × ${scaledNumber(servings)}`;
+	const scaled = amount.replace(new RegExp(NUMBER, 'g'), (number: string, offset: number) => {
+		const quantity = writtenNumber(number);
+		if (quantity === null) return number;
+		// mL and cL read as decimals (67.5 ml); everything else takes fraction characters (2¼ oz).
+		const metric = /^(?:\s*[-–—]\s*[\d.,]+)?\s*(?:ml|millilit|cl|centilit)/i.test(
+			amount.slice(offset + number.length),
+		);
+		return scaledNumber(quantity * servings, !metric);
+	});
+	return `${pluralUnits(scaled)} ${wording}`;
+}
+
+const FRACTIONS: Record<string, number> = { '¼': 1 / 4, '½': 1 / 2, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3 };
+Object.assign(FRACTIONS, { '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 8 });
+
+/** The value of a number as recipes write it: `1 1/2`, `1½`, `2⁄3`, `.75`, or `22,5`. */
+function writtenNumber(number: string): number | null {
+	const text = number.replace(/⁄/g, '/').trim();
+	const character = text.match(/^(\d*)\s*([¼½¾⅓⅔⅛⅜⅝⅞])$/);
+	if (character) return Number(character[1] || 0) + FRACTIONS[character[2]!]!;
+	const fraction = text.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
+	if (fraction) return Number(fraction[1] || 0) + Number(fraction[2]) / Number(fraction[3]);
+	const value = Number(text.replace(',', '.'));
+	return Number.isFinite(value) ? value : null;
+}
+
+const CHARACTERS: Record<string, string> = {
+	'1/8': '⅛',
+	'1/4': '¼',
+	'3/8': '⅜',
+	'1/3': '⅓',
+	'1/2': '½',
+	'5/8': '⅝',
+	'2/3': '⅔',
+	'3/4': '¾',
+	'7/8': '⅞',
+};
+
+/** A whole number with a fraction character where one is exact (`2¼`), otherwise up to two decimals. */
+function scaledNumber(value: number, fractions = true): string {
+	if (!fractions) return String(Number(value.toFixed(2)));
+	const whole = Math.floor(value + 1e-9);
+	const rest = value - whole;
+	if (rest < 1e-9) return String(whole);
+	for (const denominator of [2, 3, 4, 8]) {
+		const numerator = Math.round(rest * denominator);
+		if (Math.abs(rest * denominator - numerator) > 1e-6) continue;
+		const character =
+			CHARACTERS[`${numerator / gcd(numerator, denominator)}/${denominator / gcd(numerator, denominator)}`];
+		if (character) return `${whole || ''}${character}`;
+	}
+	return String(Number(value.toFixed(2)));
+}
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+const PLURALS: Record<string, string> = {
+	dash: 'dashes',
+	drop: 'drops',
+	barspoon: 'barspoons',
+	teaspoon: 'teaspoons',
+	tablespoon: 'tablespoons',
+	ounce: 'ounces',
+	part: 'parts',
+	sprig: 'sprigs',
+	leaf: 'leaves',
+	slice: 'slices',
+	wedge: 'wedges',
+	piece: 'pieces',
+};
+
+/** `1 dash` doubled reads `2 dashes`: a singular unit after a number above one takes its plural. */
+function pluralUnits(amount: string): string {
+	return amount.replace(
+		new RegExp(`(${NUMBER})(\\s*)([a-z]+)\\b`, 'gi'),
+		(match, number: string, space: string, unit: string) => {
+			const plural = PLURALS[unit.toLowerCase()];
+			if (!plural || (writtenNumber(number) ?? 0) <= 1) return match;
+			return `${number}${space}${unit[0] === unit[0]!.toUpperCase() ? plural[0]!.toUpperCase() + plural.slice(1) : plural}`;
+		},
+	);
+}
