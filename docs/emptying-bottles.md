@@ -88,7 +88,7 @@ Choosing **Split between bottles** replaces the row's picker with a bottle and a
 ```
 
 - **Starting amounts** are as [built](#built-where-a-split-starts). The first part's bottle is the one that was selected.
-- **Two parts keep adding up.** Typing an amount in one sets the other to what's left of the line, until you've typed in both. With three or more, nothing changes on its own. Amounts are per serving.
+- **Two parts can be linked.** A link beside the two amounts ties them to the line: while linked, editing either sets the other to what's left of the line, every time; unlinked, each is its own amount. Selecting the link toggles it, and linking again sets the second part to the rest of the line. **Split between bottles** starts unlinked, since you're choosing each amount and may pour more or less on purpose; **It ran out partway** starts linked. With three or more parts the link goes and nothing changes on its own. Amounts are per serving. Changed 2026-11-30, after trying it: the first build filled in the other part only until you'd typed in both, which nothing on screen showed, so a second edit behaved differently from the first. Always adding up was rejected because a deliberate two-part over- or under-pour is worth keeping; styling the following part, or a label naming it, showed which part followed but not when it would stop.
 - **The total** compares the parts with the line, such as “1¼ of 1½ oz, ¼ oz under”, marked when they don't add up. It doesn't block logging: a stronger pour can be on purpose.
 - **Use one bottle** goes back to the picker with the first part's bottle.
 
@@ -103,8 +103,8 @@ Choosing **Split between bottles** replaces the row's picker with a bottle and a
    1½ of 1½ oz
 ```
 
-- **The first part** is the bottle that was selected. Its amount starts at what the record says is open, divided by servings, rounded to the nearest ¼ oz or 5 mL, and no more than the line.
-- **The second part's** bottle picker opens; its amount is the rest of the line. Either amount can be changed, and the other follows.
+- **The first part** is the bottle that was selected. Its amount starts at what the record says is open, divided by servings, rounded to whole ¼ oz or 5 mL, at least one step and leaving at least one for the topper. When the record has nothing open, or as much as the line or more (so it's off, since the bottle ran out), the parts start as a split does: ¾ oz is ½ oz and ¼ oz. Changed 2026-11-30, after trying it: an empty record started both parts at half the line, ⅜ oz each, and a record above the line pushed nearly all of it onto the empty bottle.
+- **The second part's** bottle picker opens; its amount is the rest of the line. The parts start linked, since you filled the jigger to the line: change either amount and the other follows.
 - **The emptied bottle's amount doesn't change its stock**, which goes to empty either way. It says how much of the drink came from it, for the topper and the alcohol estimate.
 
 ### It's empty now
@@ -156,7 +156,7 @@ When the record says a bottle can't cover its pour and there are no sealed spare
 1. **What counts as poured.** The line as written, for the daily entry and the alcohol estimate, as [short pours](cabinet-design.md#short-pours) decided; for a split, the parts' amounts. Stock takes what the record held, or is set to what you said is left. In situation 4 the few mL of extra may go into the drink, but it's small and nobody measures it.
 2. **Sealed spares.** Never opened or emptied by **It's empty now**. **Use what's left** opened and emptied them when too few covered the pour; emptying sealed bottles is a correction for **Edit stock**.
 3. **Splits that don't add up.** Marked, not blocked.
-4. **Where the topper's amount lives.** In whichever of two parts you didn't type. A part that always takes the rest was rejected as a second way to do the same thing.
+4. **Where the topper's amount lives.** In the other of two linked parts. A part that always takes the rest was rejected as a second way to do the same thing.
 5. **Controls, not keywords.**
 6. **The finish-off offer** shows at ½ oz or 15 mL left. To revisit once it's been used.
 
@@ -166,5 +166,5 @@ The alcohol estimate reads a split line as all from its first part's source. It 
 
 ### Slices
 
-1. **The bottle now.** The row menu, **It's empty now** and its row line, the finish-off offer, the short-bottle question, and removing **Use what's left**, the error rows' **Edit stock**, the Stock rows' gauge, and “rest”. Update [features](features.md), the guide, and [short pours](cabinet-design.md#short-pours) with a pointer here.
-2. **Splits.** Parts replacing the picker, two-part splits that keep adding up, the total, **Use one bottle**, **It ran out partway**, and the estimate weighing each part.
+1. **The bottle now.** Built 2026-11-30 and tried in tests only. The row menu, **It's empty now** and its row line, the finish-off offer, the short-bottle question, and removing **Use what's left**, the error rows' **Edit stock**, the Stock rows' gauge, and “rest”. Update [features](features.md), the guide, and [short pours](cabinet-design.md#short-pours) with a pointer here.
+2. **Splits.** Built 2026-11-30 and tried in tests only. Parts replacing the picker, two-part splits that keep adding up, the total, **Use one bottle**, **It ran out partway**, and the estimate weighing each part.

@@ -9,7 +9,8 @@ import {
 	indefiniteArticle,
 } from '../src/core/logging-daily';
 import { planLogging } from '../src/core/logging-plan';
-import { isStocked, planDrawdown, sameStock, stockSnapshot } from '../src/core/logging-stock';
+import { heldMl, isStocked, nearlyEmpty, planDrawdown, sameStock, stockSnapshot } from '../src/core/logging-stock';
+import type { StockAfter } from '../src/core/logging-stock';
 import { PROP } from '../src/core/schema';
 import { applyRestore, isLogRecord, planUndo, removeDailyEntry } from '../src/core/log-undo';
 import type { LogRecord } from '../src/core/log-undo';
@@ -458,14 +459,14 @@ void test('a skipped line that clearly uses one source names it for last used', 
 	// Unlinked lines use nothing.
 	assert.equal(classify('- 1 oz lime juice').skipped[0]!.used, undefined);
 });
-void test('a split line draws each part from its own source, with “rest” finishing what’s open', () => {
+void test('a split line draws each part from its own source', () => {
 	const lines = classify('- 60 ml [[London Dry Gin]]');
 	const id = lines.counted[0]!.id;
 	const split = (parts: { path: string | null; amount: string }[], servings = 1) =>
 		planLogging(lines, [bottle(a, 20), bottle(b, 100, 1), bottle(c)], new Map([[id, parts]]), servings);
 	const plan = split(
 		[
-			{ path: a.path, amount: 'rest' },
+			{ path: a.path, amount: '10 ml' },
 			{ path: b.path, amount: '1.5 oz' },
 		],
 		2,
@@ -478,7 +479,6 @@ void test('a split line draws each part from its own source, with “rest” fin
 			[b.path, 88.721],
 		],
 	);
-	assert.equal(plan.changes[0]!.updates[PROP.open], 0);
 	assert.deepEqual(
 		plan.selected.map((source) => source.note.path),
 		[a.path, b.path],
@@ -497,11 +497,7 @@ void test('a split line draws each part from its own source, with “rest” fin
 		]).unselected,
 		1,
 	);
-	assert.match(split([{ path: a.path, amount: 'some' }]).errors[0]!, /First Gin: Enter mL, oz/);
-	assert.match(
-		planLogging(lines, [bottle(a, 0)], new Map([[id, [{ path: a.path, amount: 'rest' }]]]), 1).errors[0]!,
-		/Nothing open/,
-	);
+	assert.match(split([{ path: a.path, amount: 'rest' }]).errors[0]!, /First Gin: Enter an amount in mL or oz/);
 });
 
 void test('undo planning restores what a log set, skips what it never saved, and blocks on changed stock', () => {
@@ -579,52 +575,69 @@ void test('a tasting note line isn’t a log, even when it says made', () => {
 	assert.equal(hasDailyLog('Tasting note on [[Daiquiri]]: Made with too much lime.', recipe), false);
 	assert.equal(hasDailyLog(made, recipe), true);
 });
-void test('a short source is marked short, so Use what’s left is offered only for a shortfall', () => {
+void test('a short source is marked short with what it needs, so the review asks how much is left', () => {
 	const short = planDrawdown([bottle(a, 15)], [{ path: a.path, ml: 22.2 }], 1);
 	assert.deepEqual(
-		short.blocked.map((item) => [item.path, item.short]),
-		[[a.path, true]],
+		short.blocked.map((item) => [item.path, item.short, item.neededMl]),
+		[[a.path, true, 22.2]],
 	);
 	const unknownSize = planDrawdown([bottle(a, 10, 1, null)], [{ path: a.path, ml: 30 }], 1);
 	assert.deepEqual(
 		unknownSize.blocked.map((item) => item.short),
 		[false],
 	);
+	assert.equal(heldMl(bottle(a, 10, 2, 100)), 210);
+	assert.equal(heldMl(ingredient(prepared, 20)), 20);
 });
-void test('Use what’s left takes everything a short source holds and leaves it at 0', () => {
-	const finish = new Set([a.path, prepared.path]);
+void test('empty now sets the open bottle or other stock to 0, whatever the record says', () => {
+	const empty = new Map<string, StockAfter>([
+		[a.path, 'empty'],
+		[prepared.path, 'empty'],
+	]);
 	const plan = planDrawdown(
-		[bottle(a, 15), ingredient(prepared, 20)],
+		[bottle(a, 15), ingredient(prepared, 50)],
 		[
 			{ path: a.path, ml: 22.2 },
 			{ path: prepared.path, ml: 30 },
 		],
 		1,
-		finish,
+		empty,
 	);
 	assert.deepEqual(plan.errors, []);
 	assert.deepEqual(plan.blocked, []);
 	const [bottleChange, ingredientChange] = plan.changes;
 	assert.equal(bottleChange!.consumedMl, 15);
-	assert.deepEqual(bottleChange!.updates, { [PROP.open]: 0, [PROP.unopened]: 0 });
+	assert.deepEqual(bottleChange!.updates, { [PROP.open]: 0 });
 	assert.equal(bottleChange!.finished, true);
-	assert.equal(ingredientChange!.consumedMl, 20);
+	// More than the pour on record: still emptied.
+	assert.equal(ingredientChange!.consumedMl, 50);
 	assert.deepEqual(ingredientChange!.updates, { [PROP.remaining]: 0 });
 });
-void test('Use what’s left opens and empties sealed bottles that still fall short', () => {
-	const change = planDrawdown([bottle(a, 10, 1, 100)], [{ path: a.path, ml: 150 }], 1, new Set([a.path])).changes[0]!;
-	assert.equal(change.consumedMl, 110);
-	assert.equal(change.opened, 1);
-	assert.deepEqual(change.updates, { [PROP.open]: 0, [PROP.unopened]: 0 });
+void test('empty now never opens or empties a sealed bottle', () => {
+	const after = new Map<string, StockAfter>([[a.path, 'empty']]);
+	const change = planDrawdown([bottle(a, 10, 1, 100)], [{ path: a.path, ml: 150 }], 1, after).changes[0]!;
+	assert.equal(change.consumedMl, 10);
+	assert.equal(change.opened, 0);
+	assert.deepEqual(change.updates, { [PROP.open]: 0 });
+	// A bottle of unknown size can still be emptied: nothing sealed is opened.
+	assert.deepEqual(planDrawdown([bottle(a, 10, 1, null)], [{ path: a.path, ml: 30 }], 1, after).errors, []);
 });
-void test('Use what’s left pours as usual once the stock covers it, and leaves other errors alone', () => {
-	const enough = planDrawdown([bottle(a, 100)], [{ path: a.path, ml: 30 }], 1, new Set([a.path])).changes[0]!;
-	assert.deepEqual(enough.updates, { [PROP.open]: 70 });
-	assert.equal(enough.finished, undefined);
-	const unknownSize = planDrawdown([bottle(a, 10, 1, null)], [{ path: a.path, ml: 30 }], 1, new Set([a.path]));
-	assert.match(unknownSize.errors.join(), /Bottle size is unknown/);
+void test('an amount left sets the stock to it, and is checked against the bottle size', () => {
+	const left = (ml: number) => new Map<string, StockAfter>([[a.path, ml]]);
+	const change = planDrawdown([bottle(a, 10, 0, 750)], [{ path: a.path, ml: 30 }], 1, left(150)).changes[0]!;
+	assert.deepEqual(change.updates, { [PROP.open]: 150 });
+	assert.equal(change.set, true);
+	assert.equal(change.consumedMl, 30);
+	assert.match(
+		planDrawdown([bottle(a, 10, 0, 750)], [{ path: a.path, ml: 30 }], 1, left(800)).errors.join(),
+		/more than the bottle holds/,
+	);
+	assert.match(
+		planDrawdown([bottle(a, 10, 0, 750)], [{ path: a.path, ml: 30 }], 1, left(-1)).errors.join(),
+		/0 or more/,
+	);
 });
-void test('Use what’s left applies to a source poured on several lines together', () => {
+void test('a bottle poured on several lines is emptied once', () => {
 	const plan = planDrawdown(
 		[bottle(a, 20)],
 		[
@@ -632,9 +645,22 @@ void test('Use what’s left applies to a source poured on several lines togethe
 			{ path: a.path, ml: 15 },
 		],
 		1,
-		new Set([a.path]),
+		new Map([[a.path, 'empty']]),
 	);
 	assert.equal(plan.changes.length, 1);
 	assert.equal(plan.changes[0]!.consumedMl, 20);
-	assert.deepEqual(plan.changes[0]!.updates, { [PROP.open]: 0, [PROP.unopened]: 0 });
+	assert.deepEqual(plan.changes[0]!.updates, { [PROP.open]: 0 });
+});
+void test('a pour leaving a little, with nothing sealed, is nearly empty', () => {
+	const leaves = (open: number, unopened: number, ml: number) =>
+		nearlyEmpty(planDrawdown([bottle(a, open, unopened, 750)], [{ path: a.path, ml }], 1).changes[0]!);
+	assert.equal(leaves(23, 0, 20), 3);
+	assert.equal(leaves(45, 0, 30), 15);
+	assert.equal(leaves(50, 0, 30), null);
+	assert.equal(leaves(30, 0, 30), null);
+	assert.equal(leaves(23, 1, 20), null);
+	assert.equal(
+		nearlyEmpty(planDrawdown([ingredient(prepared, 25)], [{ path: prepared.path, ml: 20 }], 1).changes[0]!),
+		5,
+	);
 });

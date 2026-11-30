@@ -401,10 +401,83 @@
 	text-decoration: line-through;
 	color: var(--text-muted);
 }
-.cocktail-cabinet-modal .cocktail-cabinet-form .cocktail-cabinet-log-part {
+/* Log review: one block per ingredient, divided from the next; rows inside it have no lines between them. */
+.cocktail-cabinet-log-item {
+	border-top: var(--border-width) solid var(--background-modifier-border);
+	padding-block: var(--size-4-3);
+}
+.cocktail-cabinet-modal .cocktail-cabinet-log-item > .setting-item:not(.cocktail-cabinet-log-part) {
+	padding-block: 0;
+}
+.modal:not(.mod-settings) .cocktail-cabinet-log-item .setting-item:not(.setting-item-heading) {
 	border-top: 0;
+}
+.cocktail-cabinet-modal .cocktail-cabinet-form .cocktail-cabinet-log-part {
 	padding-block: var(--size-4-1);
 	padding-inline-start: var(--size-4-6);
+}
+.cocktail-cabinet-log-note:not(:empty) {
+	padding-inline-start: var(--size-4-6);
+	padding-block: var(--size-4-1);
+}
+/* Log review: what the review says about a bottle under its row, and the question when it looks short. */
+.cocktail-cabinet-log-now {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-1);
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+.cocktail-cabinet-log-now.cocktail-cabinet-log-question {
+	display: block;
+	padding: var(--size-4-2) var(--size-4-3);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	color: var(--text-normal);
+}
+.cocktail-cabinet-log-question p {
+	margin: 0 0 var(--size-4-1);
+}
+.cocktail-cabinet-log-split {
+	display: flex;
+	align-items: center;
+}
+.cocktail-cabinet-log-split-parts {
+	flex: 1;
+	min-width: 0;
+}
+.cocktail-cabinet-log-link-toggle {
+	align-self: stretch;
+	display: flex;
+	align-items: center;
+	margin-block: var(--size-4-4);
+	margin-inline-start: var(--size-4-1);
+	padding-inline-start: var(--size-4-1);
+	border: var(--border-width) solid var(--background-modifier-border);
+	border-inline-start: 0;
+	border-start-end-radius: var(--radius-s);
+	border-end-end-radius: var(--radius-s);
+}
+.cocktail-cabinet-log-link-toggle .is-active {
+	color: var(--interactive-accent);
+}
+.cocktail-cabinet-log-tag {
+	font-size: var(--font-ui-smaller);
+	padding: 0 var(--size-4-2);
+	border-radius: var(--radius-s);
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+.cocktail-cabinet-log-answer {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding-block: var(--size-2-1);
+}
+.cocktail-cabinet-log-answer input[type='number'] {
+	width: 5em;
 }
 .cocktail-cabinet-unlinked-group {
 	border: var(--border-width) solid var(--background-modifier-border);

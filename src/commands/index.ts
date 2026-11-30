@@ -82,7 +82,7 @@ export function registerCommands(plugin: CocktailCabinetPlugin) {
 		const step = (oneOff?: OneOff) =>
 			new OneOffModal(
 				plugin,
-				(reviewed) => new LoggingModal(plugin, logger, stocks, links, reviewed, step).open(),
+				(reviewed) => new LoggingModal(plugin, logger, links, reviewed, step).open(),
 				oneOff,
 			).open();
 		step(initial);
@@ -166,8 +166,7 @@ export function registerCommands(plugin: CocktailCabinetPlugin) {
 			icon: 'martini',
 			kinds: ['recipe'],
 			header: true,
-			run: (file) =>
-				void handle(async () => new LoggingModal(plugin, logger, stocks, links, noteFor(file)).open()),
+			run: (file) => void handle(async () => new LoggingModal(plugin, logger, links, noteFor(file)).open()),
 		},
 		{
 			id: 'can-i-make-this',
@@ -177,7 +176,7 @@ export function registerCommands(plugin: CocktailCabinetPlugin) {
 			run: (file) =>
 				void handle(async () =>
 					new CanMakeModal(plugin, plugin.availability, stocks, links, noteFor(file), (recipe) =>
-						new LoggingModal(plugin, logger, stocks, links, recipe).open(),
+						new LoggingModal(plugin, logger, links, recipe).open(),
 					).open(),
 				),
 		},

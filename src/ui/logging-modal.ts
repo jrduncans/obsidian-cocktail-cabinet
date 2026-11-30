@@ -1,5 +1,5 @@
-import { Modal, Notice, Setting, setIcon } from 'obsidian';
-import type { ButtonComponent, DropdownComponent, ToggleComponent } from 'obsidian';
+import { ExtraButtonComponent, Modal, Notice, Setting } from 'obsidian';
+import type { ButtonComponent, DropdownComponent, TextComponent, ToggleComponent } from 'obsidian';
 import { dailyLogText } from '../core/logging-daily';
 import type { DailyAlcohol } from '../core/logging-daily';
 import { oneOffDailyText } from '../core/one-off';
@@ -12,10 +12,12 @@ import type { Estimate } from '../core/alcohol-estimate';
 import { readRecipeSections } from '../core/recipe-sections';
 import { DILUTION_PROP } from '../vault/recipe-sync';
 import { localDate } from '../core/notes';
-import { planLogging } from '../core/logging-plan';
-import { splitAmounts } from '../core/scaled-amount';
+import { partAmount, planLogging } from '../core/logging-plan';
+import { splitAmounts, volumeAmount } from '../core/scaled-amount';
 import type { LinePart, LineSelection } from '../core/logging-plan';
-import { bottleStockText, formatMl } from '../core/logging-stock';
+import { bottleStockText, formatMl, nearlyEmpty, openNowMl } from '../core/logging-stock';
+import { followingAmount, ranOutParts, relinkedAmounts, splitTotal } from '../core/split-parts';
+import type { StockAfter } from '../core/logging-stock';
 import { PROP } from '../core/schema';
 import type { CabinetNote } from '../core/schema';
 import type { CountedLine } from '../core/logging-lines';
@@ -23,17 +25,15 @@ import { LoggingStore, LoggingWriteError } from '../vault/logging-store';
 import type { LoggingReview } from '../vault/logging-store';
 import type CocktailCabinetPlugin from '../main';
 import { NotePicker } from './picker';
-import { EditStockModal } from './edit-stock-modal';
-import type { StockStore } from '../vault/stock-store';
 import type { RecipeLinkStore } from '../vault/recipe-links';
 import { showLinkMenu } from './link-choice';
 import { LinkTextModal } from './link-text';
 import { defaultLinkSource, wordingLink } from '../core/link-text';
 import { undoNotice } from './undo-log-modal';
 import { LogChecklist } from './log-checklist';
+import { renderBottleNow, showRowMenu } from './log-bottle-now';
+import type { BottleNow } from './log-bottle-now';
 
-/** Dropdown value for splitting a line between sources. */
-const SPLIT = '__split__';
 /** Dropdown value that opens a search of every source. */
 const OTHER = '__another__';
 
@@ -56,8 +56,14 @@ export class LoggingModal extends Modal {
 	private review?: LoggingReview;
 	private servings = 1;
 	private selections = new Map<number, LineSelection>();
-	/** Sources chosen for **Use what's left**; they take what they hold only when it's short. */
-	private finishing = new Set<string>();
+	/** What you said about a bottle after pouring, by path: **It's empty now**, or the amount left. */
+	private after = new Map<string, StockAfter>();
+	/** Under each measured row, where the review says something about the bottle it pours from. */
+	private rowNotes = new Map<number, HTMLElement>();
+	/** Each split line's part pickers, so **It ran out partway** can open the topper's. */
+	private partSelects = new Map<number, HTMLSelectElement[]>();
+	/** Two-part splits whose amounts are linked, adding up to the line: **It ran out partway** starts linked. */
+	private linked = new Set<number>();
 	private addDaily = true;
 	private date = localDate();
 	private dateRequest = 0;
@@ -79,7 +85,6 @@ export class LoggingModal extends Modal {
 	constructor(
 		private plugin: CocktailCabinetPlugin,
 		private logger: LoggingStore,
-		private stocks: StockStore,
 		private links: RecipeLinkStore,
 		subject: CabinetNote | OneOff,
 		private back?: (oneOff: OneOff) => void,
@@ -126,22 +131,6 @@ export class LoggingModal extends Modal {
 				},
 			}).open();
 		});
-	}
-
-	/** Fix a bottle's stock without leaving the log, then re-read everything and keep the choices. */
-	private editStock(path: string) {
-		if (this.busy || this.terminal) return;
-		const source = this.review?.sources.find((item) => item.note.path === path);
-		if (!source) return;
-		void (async () => {
-			try {
-				new EditStockModal(this.app, this.stocks, source.note, await this.stocks.read(source.note), () => {
-					void this.reload();
-				}).open();
-			} catch (error) {
-				new Notice(error instanceof Error ? error.message : 'Couldn’t open the stock.');
-			}
-		})();
 	}
 
 	private async reload(notice = '') {
@@ -198,6 +187,10 @@ export class LoggingModal extends Modal {
 				return path ? [[line.id, path]] : [];
 			}),
 		);
+		if (initial) this.after.clear();
+		for (const id of this.linked) if (!Array.isArray(this.selections.get(id))) this.linked.delete(id);
+		for (const path of this.after.keys())
+			if (!review.sources.some((source) => source.note.path === path)) this.after.delete(path);
 		if (initial || review.daily.duplicate !== old?.daily.duplicate) this.addDaily = !review.daily.duplicate;
 	}
 
@@ -233,10 +226,15 @@ export class LoggingModal extends Modal {
 		});
 		// Every line in recipe order, to tick off while pouring: measured lines with their source, others as text.
 		this.checklist.clearRows();
+		this.rowNotes.clear();
+		this.partSelects.clear();
 		const lines = [...review.lines.counted, ...review.lines.skipped].sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
 		if (lines.length) new Setting(this.contentEl).setName('Ingredients').setHeading();
 		for (const line of lines) {
-			const row = new Setting(this.contentEl);
+			// One block per ingredient: its row, any split parts, and what's said about its bottle, with a
+			// divider only between ingredients.
+			const item = this.contentEl.createDiv({ cls: 'cocktail-cabinet-log-item' });
+			const row = new Setting(item);
 			this.checklist.add(row, line.id ?? 0, line.text, this.servings);
 			if (!('ml' in line)) {
 				row.setDesc(`Not subtracted: ${line.reason[0]!.toLowerCase()}${line.reason.slice(1)}`);
@@ -248,46 +246,39 @@ export class LoggingModal extends Modal {
 				continue;
 			}
 			const choice = this.selections.get(line.id);
-			row.addDropdown((dropdown) => {
-				const selected = Array.isArray(choice) ? undefined : choice;
-				this.addSourceOptions(dropdown, line, selected === SKIP_LINE ? null : (selected ?? null));
-				dropdown.addOption(SPLIT, 'Split between bottles…');
-				dropdown.addOption(SKIP_LINE, 'Don’t subtract');
-				const current = () => {
-					const value = this.selections.get(line.id);
-					return Array.isArray(value) ? SPLIT : (value ?? '');
-				};
-				dropdown.setValue(current());
-				dropdown.selectEl.setAttribute('aria-label', ingredientLabel(line.text));
-				dropdown.onChange((path) => {
-					if (this.busy || this.terminal) {
-						dropdown.setValue(current());
-						return;
-					}
-					const wasSplit = Array.isArray(this.selections.get(line.id));
-					if (path === SPLIT) {
-						const first = selected && selected !== SKIP_LINE ? selected : null;
-						const [one, two] = splitAmounts(line.ml, this.plugin.settings.volumeUnit);
-						this.selections.set(line.id, [
-							{ path: first, amount: one },
-							{ path: null, amount: two },
-						]);
-						this.render();
-					} else if (path === OTHER) {
-						dropdown.setValue(current());
-						this.pickOther((note) => {
-							this.selections.set(line.id, note.path);
-							this.render();
-						});
-					} else {
+			if (choice === SKIP_LINE) row.setDesc('Not taken from your stock.');
+			else if (!Array.isArray(choice))
+				row.addDropdown((dropdown) => {
+					this.addSourceOptions(dropdown, line, choice ?? null);
+					dropdown.setValue(choice ?? '');
+					dropdown.selectEl.setAttribute('aria-label', ingredientLabel(line.text));
+					dropdown.onChange((path) => {
+						if (this.busy || this.terminal) {
+							dropdown.setValue(choice ?? '');
+							return;
+						}
+						if (path === OTHER) {
+							dropdown.setValue(choice ?? '');
+							this.pickOther((note) => {
+								this.selections.set(line.id, note.path);
+								this.render();
+							});
+							return;
+						}
 						if (path) this.selections.set(line.id, path);
 						else this.selections.delete(line.id);
-						if (wasSplit) this.render();
-						else this.refreshPreview();
-					}
+						this.refreshPreview();
+					});
 				});
+			row.addExtraButton((button) => {
+				button
+					.setIcon('more-horizontal')
+					.setTooltip('More')
+					.onClick(() => this.rowMenu(button.extraSettingsEl, line));
+				button.extraSettingsEl.setAttribute('aria-label', `More: ${ingredientLabel(line.text)}`);
 			});
-			if (Array.isArray(choice)) this.renderParts(line, choice);
+			if (Array.isArray(choice)) this.renderParts(item, line, choice);
+			this.rowNotes.set(line.id, item.createDiv({ cls: 'cocktail-cabinet-log-note' }));
 		}
 		this.previewEl = this.contentEl.createDiv();
 		new Setting(this.contentEl).setName('Date').addText((input) => {
@@ -336,6 +327,60 @@ export class LoggingModal extends Modal {
 		this.refreshPreview();
 	}
 
+	/** The row's ⋯ menu: split or skip the line, and say a bottle it pours from is empty now. */
+	private rowMenu(anchor: HTMLElement, line: CountedLine) {
+		if (this.busy || this.terminal) return;
+		const review = this.review!;
+		const choice = this.selections.get(line.id);
+		const paths = Array.isArray(choice) ? choice.map((part) => part.path) : [choice];
+		const bottles = [...new Set(paths)].flatMap((path) => {
+			const source = review.sources.find((item) => item.note.path === path);
+			return source && source.fields[PROP.stockTracking] === 'volume'
+				? [{ source, empty: this.after.get(source.note.path) === 'empty' }]
+				: [];
+		});
+		showRowMenu(anchor, {
+			skipped: choice === SKIP_LINE,
+			split:
+				choice === SKIP_LINE || Array.isArray(choice)
+					? null
+					: () => {
+							const [one, two] = splitAmounts(line.ml, this.plugin.settings.volumeUnit);
+							this.selections.set(line.id, [
+								{ path: choice ?? null, amount: one },
+								{ path: null, amount: two },
+							]);
+							this.linked.delete(line.id);
+							this.render();
+						},
+			toggleSkip: () => {
+				if (choice === SKIP_LINE) {
+					const initial = line.initialSelection;
+					if (initial && initial !== SKIP_LINE) this.selections.set(line.id, initial);
+					else this.selections.delete(line.id);
+				} else this.selections.set(line.id, SKIP_LINE);
+				this.render();
+			},
+			bottles,
+			ranOut:
+				typeof choice === 'string' && choice !== SKIP_LINE && bottles.length === 1
+					? () => this.ranOut(line, choice)
+					: null,
+			set: (path, after) => this.setAfter(path, after),
+		});
+	}
+
+	private setAfter(path: string, after: StockAfter | undefined) {
+		if (this.busy || this.terminal) return;
+		if (after === undefined) this.after.delete(path);
+		else this.after.set(path, after);
+		this.refreshPreview();
+	}
+
+	private lineById(id: number): CountedLine | undefined {
+		return this.review?.lines.counted.find((line) => line.id === id);
+	}
+
 	/** The sources offered for a line, the same for a whole line and each part of a split one. */
 	private addSourceOptions(dropdown: DropdownComponent, line: CountedLine, selected: string | null) {
 		const review = this.review!;
@@ -376,15 +421,32 @@ export class LoggingModal extends Modal {
 		).open();
 	}
 
-	/** A line split between sources: a source and an amount per part, so substitutes and finished bottles can be logged. */
-	private renderParts(line: CountedLine, parts: LinePart[]) {
+	/**
+	 * A line split between sources: a bottle and an amount per part, in place of the picker. Two parts keep
+	 * adding up to the line until you've typed in both; a total under them says how they compare.
+	 */
+	private renderParts(el: HTMLElement, line: CountedLine, parts: LinePart[]) {
 		const label = ingredientLabel(line.text);
+		const unit = this.plugin.settings.volumeUnit;
+		const inputs: TextComponent[] = [];
+		const selects: HTMLSelectElement[] = [];
+		// Two parts get a link beside their amounts: linked, editing either sets the other to the rest.
+		const pair = parts.length === 2;
+		const group = el.createDiv({ cls: pair ? 'cocktail-cabinet-log-split' : '' });
+		const rowsEl = group.createDiv({ cls: 'cocktail-cabinet-log-split-parts' });
+		const total = new Setting(el).setClass('cocktail-cabinet-log-part');
+		const showTotal = () => {
+			const { text, matches } = splitTotal(line.ml, parts, unit);
+			total.setDesc(`Per serving: ${text}.`);
+			total.descEl.toggleClass('cocktail-cabinet-error', !matches);
+		};
 		parts.forEach((part, index) => {
-			const row = new Setting(this.contentEl).setClass('cocktail-cabinet-log-part');
+			const row = new Setting(rowsEl).setClass('cocktail-cabinet-log-part');
 			row.addDropdown((dropdown) => {
 				this.addSourceOptions(dropdown, line, part.path);
 				dropdown.setValue(part.path ?? '');
 				dropdown.selectEl.setAttribute('aria-label', `${label}, part ${index + 1}`);
+				selects.push(dropdown.selectEl);
 				dropdown.onChange((path) => {
 					if (this.busy || this.terminal) {
 						dropdown.setValue(part.path ?? '');
@@ -399,11 +461,12 @@ export class LoggingModal extends Modal {
 						return;
 					}
 					part.path = path || null;
-					this.refreshPreview();
+					this.render();
 				});
 			});
 			row.addText((input) => {
-				input.setPlaceholder('Amount or rest').setValue(part.amount);
+				inputs.push(input);
+				input.setPlaceholder('Amount').setValue(part.amount);
 				input.inputEl.setAttribute('aria-label', `${label}, part ${index + 1} amount`);
 				input.onChange((value) => {
 					if (this.busy || this.terminal) {
@@ -411,9 +474,17 @@ export class LoggingModal extends Modal {
 						return;
 					}
 					part.amount = value;
+					const follow = followingAmount(line.ml, parts, index, unit, this.linked.has(line.id));
+					if (follow !== null) {
+						parts[1 - index]!.amount = follow;
+						inputs[1 - index]?.setValue(follow);
+					}
+					showTotal();
 					this.refreshPreview();
 				});
 			});
+			if (part.path && this.after.get(part.path) === 'empty')
+				row.controlEl.createSpan({ text: 'Empty now', cls: 'cocktail-cabinet-log-tag' });
 			if (parts.length > 1)
 				row.addExtraButton((button) =>
 					button
@@ -426,16 +497,71 @@ export class LoggingModal extends Modal {
 						}),
 				);
 		});
-		new Setting(this.contentEl)
-			.setClass('cocktail-cabinet-log-part')
-			.setDesc('Per serving. Type “rest” to finish what’s open.')
+		if (pair) {
+			const linked = this.linked.has(line.id);
+			const link = new ExtraButtonComponent(group.createDiv({ cls: 'cocktail-cabinet-log-link-toggle' }));
+			const tip = linked
+				? 'Amounts linked: they add up to the line. Select to unlink.'
+				: 'Amounts not linked. Select to link them so they add up to the line.';
+			link.setIcon(linked ? 'link' : 'unlink')
+				.setTooltip(tip)
+				.onClick(() => {
+					if (this.busy || this.terminal) return;
+					if (linked) this.linked.delete(line.id);
+					else {
+						this.linked.add(line.id);
+						const amounts = relinkedAmounts(line.ml, parts, unit);
+						if (amounts) [parts[0]!.amount, parts[1]!.amount] = amounts;
+					}
+					this.render();
+				});
+			link.extraSettingsEl.setAttribute('aria-label', tip);
+			link.extraSettingsEl.setAttribute('aria-pressed', String(linked));
+			link.extraSettingsEl.toggleClass('is-active', linked);
+		}
+		showTotal();
+		total
+			.addButton((button) =>
+				button.setButtonText('Use one bottle').onClick(() => {
+					if (this.busy || this.terminal) return;
+					const path = parts.find((part) => part.path)?.path;
+					if (path) this.selections.set(line.id, path);
+					else this.selections.delete(line.id);
+					this.render();
+				}),
+			)
 			.addButton((button) =>
 				button.setButtonText('Add bottle').onClick(() => {
 					if (this.busy || this.terminal) return;
 					parts.push({ path: null, amount: '' });
+					this.linked.delete(line.id);
 					this.render();
 				}),
 			);
+		this.partSelects.set(line.id, selects);
+	}
+
+	/** **It ran out partway, so I topped up…**: the bottle is empty now, and a second part takes the rest. */
+	private ranOut(line: CountedLine, path: string) {
+		if (this.busy || this.terminal) return;
+		const source = this.review?.sources.find((item) => item.note.path === path);
+		if (!source) return;
+		this.after.set(path, 'empty');
+		this.selections.set(
+			line.id,
+			ranOutParts(path, line.ml, openNowMl(source), this.servings, this.plugin.settings.volumeUnit),
+		);
+		// You filled the jigger to the line, so the parts stay tied to it.
+		this.linked.add(line.id);
+		this.render();
+		const topper = this.partSelects.get(line.id)?.[1];
+		if (!topper) return;
+		topper.focus();
+		try {
+			topper.showPicker();
+		} catch {
+			// Not every platform opens a picker from code; focus is enough.
+		}
 	}
 
 	/** Re-read the daily note for another day; an empty or future date is kept as typed and blocks logging. */
@@ -468,7 +594,7 @@ export class LoggingModal extends Modal {
 			this.selections,
 			this.servings,
 			this.plugin.settings.volumeUnit,
-			this.finishing,
+			this.after,
 		);
 		this.previewEl.empty();
 		const estimate = this.estimateLine();
@@ -477,7 +603,7 @@ export class LoggingModal extends Modal {
 			new Setting(this.previewEl).setName('Stock').setHeading();
 			const table = this.previewEl.createEl('table', { cls: 'cocktail-cabinet-log-preview' });
 			const head = table.createEl('thead').createEl('tr');
-			for (const text of ['', 'Used', 'Left', '']) head.createEl('th', { text });
+			for (const text of ['', 'Used', 'Left']) head.createEl('th', { text });
 			const body = table.createEl('tbody');
 			for (const change of plan.changes) {
 				const row = body.createEl('tr');
@@ -491,37 +617,17 @@ export class LoggingModal extends Modal {
 					change.source.note.kind === 'bottle'
 						? `${bottleStockText(change.updates[PROP.open]!, typeof unopened === 'number' ? unopened : 0, typeof volume === 'number' ? volume : null)}${change.opened ? ` · opens ${change.opened}` : ''}`
 						: `${formatMl(change.updates[PROP.remaining]!)} mL`;
-				row.createEl('td', { text: after });
-				this.editButton(row.createEl('td'), change.source.note);
+				row.createEl('td', { text: change.finished && after === 'None' ? 'Empty' : after });
 			}
 		}
-		const blocked = new Set(plan.blocked.map((item) => item.error));
-		const other = plan.errors.filter((error) => !blocked.has(error));
+		// A short bottle asks on its row how much is left, so its error isn't repeated here.
+		const asked = new Set(plan.blocked.filter((item) => item.short).map((item) => item.error));
+		const other = plan.errors.filter((error) => !asked.has(error));
 		if (other.length) {
 			const errors = this.previewEl.createDiv({ cls: 'cocktail-cabinet-error', attr: { role: 'alert' } });
 			for (const error of other) errors.createEl('p', { text: ingredientLabel(error) });
 		}
-		// Stock that can't cover the drink is often just out of date: offer the fix in place, and for a
-		// shortfall, taking what's there, since a bottle tracked by eye is often a few mL off.
-		for (const item of plan.blocked) {
-			const source = review.sources.find((candidate) => candidate.note.path === item.path)!;
-			const row = new Setting(this.previewEl)
-				.setName(source.note.name)
-				.setDesc(item.error.slice(source.note.name.length + 2))
-				.addButton((button) => button.setButtonText('Edit stock').onClick(() => this.editStock(item.path)));
-			if (item.short)
-				row.addButton((button) =>
-					button
-						.setButtonText('Use what’s left')
-						.setCta()
-						.onClick(() => {
-							this.finishing.add(item.path);
-							this.refreshPreview();
-						}),
-				);
-			row.descEl.addClass('cocktail-cabinet-error');
-			row.descEl.setAttribute('role', 'alert');
-		}
+		this.renderRowNotes(plan);
 		// Lines read as not subtracted say so in Ingredients; this lists only what a choice leaves out.
 		const chosen = plan.skipped.filter((line) => line.id === undefined);
 		if (chosen.length) {
@@ -566,7 +672,7 @@ export class LoggingModal extends Modal {
 			this.selections,
 			this.servings,
 			this.plugin.settings.volumeUnit,
-			this.finishing,
+			this.after,
 		);
 		if (plan.errors.length || plan.unselected || this.dateInvalid() || (this.addDaily && review.daily.error))
 			return;
@@ -615,12 +721,19 @@ export class LoggingModal extends Modal {
 		const review = this.review;
 		if (!review) return null;
 		try {
-			const lines = ingredientLines(review.content).map(({ line, text }) => {
+			const unit = this.plugin.settings.volumeUnit;
+			const lines = ingredientLines(review.content).flatMap(({ line, text }) => {
 				const choice = this.selections.get(line);
-				const path = Array.isArray(choice) ? choice[0]?.path : choice;
-				if (!path || path === SKIP_LINE || !review.lines.counted.some((counted) => counted.id === line))
-					return text;
-				return text.replace(/\[\[[^\]]+\]\]/, `[[${path.replace(/\.md$/, '')}]]`);
+				if (!choice || choice === SKIP_LINE || !review.lines.counted.some((counted) => counted.id === line))
+					return [text];
+				const link = (path: string) => `[[${path.replace(/\.md$/, '')}]]`;
+				if (!Array.isArray(choice)) return [text.replace(/\[\[[^\]]+\]\]/, link(choice))];
+				// A split line counts each part by its amount, from its own bottle.
+				const parts = choice.flatMap((part) => {
+					const amount = partAmount(part.amount, unit);
+					return part.path && amount ? [`${volumeAmount(amount.ml, unit)} ${link(part.path)}`] : [];
+				});
+				return parts.length ? parts : [text];
 			});
 			const source = review.recipe?.path ?? review.oneOff?.riffOn?.path ?? '';
 			const file = review.recipe ? this.app.vault.getFileByPath(review.recipe.path) : null;
@@ -637,13 +750,43 @@ export class LoggingModal extends Modal {
 		}
 	}
 
-	private editButton(cell: HTMLElement, note: CabinetNote) {
-		const button = cell.createEl('button', {
-			cls: 'clickable-icon',
-			attr: { 'aria-label': `Edit stock: ${note.name}` },
-		});
-		setIcon(button, 'gauge');
-		button.addEventListener('click', () => this.editStock(note.path));
+	/**
+	 * Under the first row pouring from each bottle: what you said about it, the question when the record says
+	 * it's short, or the offer to finish it when the pour leaves only a little.
+	 */
+	private renderRowNotes(plan: ReturnType<typeof planLogging>) {
+		const review = this.review!;
+		for (const el of this.rowNotes.values()) el.empty();
+		const placed = new Set<string>();
+		for (const [id, el] of [...this.rowNotes].sort(([a], [b]) => a - b)) {
+			const choice = this.selections.get(id);
+			const paths = Array.isArray(choice) ? choice.map((part) => part.path) : [choice];
+			for (const path of paths) {
+				if (!path || path === SKIP_LINE || placed.has(path)) continue;
+				const source = review.sources.find((item) => item.note.path === path);
+				if (!source || source.fields[PROP.stockTracking] !== 'volume') continue;
+				const after = this.after.get(path);
+				const change = plan.changes.find((item) => item.source.note.path === path);
+				const short = plan.blocked.find((item) => item.path === path && item.short);
+				const left = change ? nearlyEmpty(change) : null;
+				const now: BottleNow | null =
+					after !== undefined
+						? { kind: 'told', source, after }
+						: short
+							? { kind: 'short', source, neededMl: short.neededMl }
+							: left !== null
+								? { kind: 'nearly', source, leftMl: left }
+								: null;
+				if (!now) continue;
+				placed.add(path);
+				renderBottleNow(
+					el,
+					now,
+					(target, value) => this.setAfter(target, value),
+					choice === path ? () => this.ranOut(this.lineById(id)!, path) : undefined,
+				);
+			}
+		}
 	}
 
 	onClose() {

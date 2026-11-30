@@ -4,7 +4,7 @@ import { PROP } from './schema';
 import { SKIP_LINE } from './logging-lines';
 import type { LoggingLines, SkippedLine } from './logging-lines';
 import { planDrawdown } from './logging-stock';
-import type { DrawdownPlan, SelectedPour, StockSource } from './logging-stock';
+import type { DrawdownPlan, SelectedPour, StockAfter, StockSource } from './logging-stock';
 
 /** One part of a line split between sources: a source (or none yet) and the amount as typed. */
 export interface LinePart {
@@ -24,13 +24,9 @@ export interface LoggingPlan extends DrawdownPlan {
 	unselected: number;
 }
 
-/** A part's amount per serving: mL or oz like a recipe, a bare number as mL, or “rest” to finish what's open. */
-export function partAmount(
-	amount: string,
-	volumeUnit: VolumeUnit = DEFAULT_VOLUME_UNIT,
-): { ml: number; rest?: boolean } | null {
+/** A part's amount per serving: mL or oz like a recipe, or a bare number as mL. */
+export function partAmount(amount: string, volumeUnit: VolumeUnit = DEFAULT_VOLUME_UNIT): { ml: number } | null {
 	const text = amount.trim();
-	if (/^rest$/i.test(text)) return { ml: 0, rest: true };
 	const bare = /^\d+(?:[.,]\d+)?$|^[.,]\d+$/.test(text) ? Number(text.replace(',', '.')) : null;
 	const ml = bare ?? recipeVolumeMl(text, volumeUnit);
 	return ml !== null && Number.isFinite(ml) && ml > 0 ? { ml } : null;
@@ -42,8 +38,8 @@ export function planLogging(
 	selections: ReadonlyMap<number, LineSelection>,
 	servings: number,
 	volumeUnit: VolumeUnit = DEFAULT_VOLUME_UNIT,
-	/** Sources to finish off when they can't cover their pours: **Use what's left**. */
-	finish: ReadonlySet<string> = new Set(),
+	/** What you said is left in a source after pouring: **It's empty now**, or “How much is left now?”. */
+	after: ReadonlyMap<string, StockAfter> = new Map(),
 ): LoggingPlan {
 	const pours: SelectedPour[] = [];
 	const errors: string[] = [];
@@ -75,11 +71,11 @@ export function planLogging(
 			}
 			const amount = partAmount(part.amount, volumeUnit);
 			if (amount) pours.push({ path: source.note.path, ...amount });
-			else errors.push(`${source.note.name}: Enter mL, oz, or “rest”.`);
+			else errors.push(`${source.note.name}: Enter an amount in mL or oz.`);
 		}
 		if (missing) unselected++;
 	}
-	const plan = planDrawdown(sources, pours, servings, finish);
+	const plan = planDrawdown(sources, pours, servings, after);
 	const alsoUsed = [
 		...new Set(lines.skipped.flatMap((line) => (line.used && !selected.has(line.used) ? [line.used] : []))),
 	];
