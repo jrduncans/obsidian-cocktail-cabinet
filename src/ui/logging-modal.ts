@@ -29,11 +29,21 @@ import { showLinkMenu } from './link-choice';
 import { LinkTextModal } from './link-text';
 import { defaultLinkSource, wordingLink } from '../core/link-text';
 import { undoNotice } from './undo-log-modal';
+import { LogChecklist } from './log-checklist';
 
 /** Dropdown value for splitting a line between sources. */
 const SPLIT = '__split__';
 /** Dropdown value that opens a search of every source. */
 const OTHER = '__another__';
+
+/** Each ingredient line's text by its line number, to tell which lines still read the same. */
+function lineTexts(review: LoggingReview): Map<number, string> {
+	return new Map(
+		[...review.lines.counted, ...review.lines.skipped].flatMap((line) =>
+			line.id === undefined ? [] : [[line.id, line.text] as [number, string]],
+		),
+	);
+}
 
 function ingredientLabel(text: string): string {
 	return text.replace(/\[\[([^\]]+)\]\]/g, (_link, target: string) =>
@@ -59,6 +69,7 @@ export class LoggingModal extends Modal {
 	private applyButton!: ButtonComponent;
 	private dailySetting?: Setting;
 	private dailyToggle?: ToggleComponent;
+	private checklist = new LogChecklist(ingredientLabel);
 
 	private recipe?: CabinetNote;
 	private oneOff?: OneOff;
@@ -172,6 +183,8 @@ export class LoggingModal extends Modal {
 		this.review = review;
 		// A choice carries over while its line reads the same, so linking another line keeps it.
 		const oldText = new Map(initial ? [] : (old?.lines.counted.map((line) => [line.id, line.text] as const) ?? []));
+		if (initial || !old) this.checklist.reset();
+		else this.checklist.carryOver(lineTexts(old), lineTexts(review));
 		this.selections = new Map(
 			review.lines.counted.flatMap((line): [number, LineSelection][] => {
 				const previous = oldText.get(line.id) === line.text ? this.selections.get(line.id) : undefined;
@@ -213,13 +226,27 @@ export class LoggingModal extends Modal {
 					return;
 				}
 				this.servings = value.trim() ? Number(value) : NaN;
+				this.checklist.setServings(this.servings);
 				this.refreshPreview();
 			});
 		});
-		if (review.lines.counted.length) new Setting(this.contentEl).setName('Used').setHeading();
-		for (const line of review.lines.counted) {
+		// Every line in recipe order, to tick off while pouring: measured lines with their source, others as text.
+		this.checklist.clearRows();
+		const lines = [...review.lines.counted, ...review.lines.skipped].sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+		if (lines.length) new Setting(this.contentEl).setName('Ingredients').setHeading();
+		for (const line of lines) {
+			const row = new Setting(this.contentEl);
+			this.checklist.add(row, line.id ?? 0, line.text, this.servings);
+			if (!('ml' in line)) {
+				row.setDesc(`Not subtracted: ${line.reason[0]!.toLowerCase()}${line.reason.slice(1)}`);
+				if (line.link)
+					row.addButton((button) => {
+						button.setButtonText('Link…').onClick((event) => this.linkLine(line, event));
+						button.buttonEl.setAttribute('aria-label', `Link ${ingredientLabel(line.text)}`);
+					});
+				continue;
+			}
 			const choice = this.selections.get(line.id);
-			const row = new Setting(this.contentEl).setName(ingredientLabel(line.text));
 			row.addDropdown((dropdown) => {
 				const selected = Array.isArray(choice) ? undefined : choice;
 				this.addSourceOptions(dropdown, line, selected === SKIP_LINE ? null : (selected ?? null));
@@ -493,19 +520,12 @@ export class LoggingModal extends Modal {
 			row.descEl.addClass('cocktail-cabinet-error');
 			row.descEl.setAttribute('role', 'alert');
 		}
-		if (plan.skipped.length) {
+		// Lines read as not subtracted say so in Ingredients; this lists only what a choice leaves out.
+		const chosen = plan.skipped.filter((line) => line.id === undefined);
+		if (chosen.length) {
 			new Setting(this.previewEl).setName('Not subtracted').setHeading();
 			const list = this.previewEl.createEl('ul', { cls: 'cocktail-cabinet-log-skipped' });
-			for (const line of plan.skipped) {
-				const item = list.createEl('li', { text: `${ingredientLabel(line.text)}: ${line.reason}` });
-				if (!line.link) continue;
-				const button = item.createEl('button', {
-					cls: 'cocktail-cabinet-log-link',
-					text: 'Link…',
-					attr: { 'aria-label': `Link ${ingredientLabel(line.text)}` },
-				});
-				button.addEventListener('click', (event) => this.linkLine(line, event));
-			}
+			for (const line of chosen) list.createEl('li', { text: `${ingredientLabel(line.text)}: ${line.reason}` });
 		}
 		if (this.dailySetting) {
 			const valid = Number.isFinite(this.servings) && this.servings > 0;

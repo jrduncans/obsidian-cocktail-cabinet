@@ -13,7 +13,7 @@ const FRACTIONS: Record<string, string> = {
 const US_TEASPOON_ML = 4.92892159375;
 // A fraction may use the fraction slash (⁄, U+2044), as some recipe sites write 2⁄3.
 // A whole number may be spaced from its fraction character, as in 1 ½.
-const NUMBER =
+export const NUMBER =
 	'(?:\\d+\\s+\\d+\\s*[/⁄]\\s*\\d+|\\d+\\s*[/⁄]\\s*\\d+|(?:\\d+\\s*)?[¼½¾⅓⅔⅛⅜⅝⅞]|(?:\\d+(?:[.,]\\d+)?|[.,]\\d+))';
 const UNIT =
 	'(?:fl\\.?\\s*oz\\.?|oz\\.?|ounces?|ml|millilit(?:er|re)s?|cl|centilit(?:er|re)s?|dash(?:es)?|drops?|barspoons?|teaspoons?|tablespoons?|tsp\\.?|tbsp\\.?|parts?|sprigs?|leaf|leaves|slices?|wedges?|pieces?)';

@@ -22,6 +22,8 @@ export interface CountedLine {
 	initialSelection: string | null;
 }
 export interface SkippedLine {
+	/** The line's number in the note, for a line read from the recipe; absent for one a selection skips. */
+	id?: number;
 	text: string;
 	reason: string;
 	/** The one source the line clearly uses though nothing is subtracted (status-tracked, or no mL amount), for last used. */
@@ -100,11 +102,11 @@ export function classifyLoggingLines(
 		const ml = lineVolumeMl(text, volumeUnit);
 		const link = { line: id, raw };
 		if (!links.length) {
-			skipped.push({ text, reason: 'Not linked', ...(ml === null ? {} : { link }) });
+			skipped.push({ id, text, reason: 'Not linked', ...(ml === null ? {} : { link }) });
 			continue;
 		}
 		if (!targets.length) {
-			skipped.push({ text, reason: 'Link not found', link });
+			skipped.push({ id, text, reason: 'Link not found', link });
 			continue;
 		}
 		const linked = targets.map((path) => notes.find((note) => note.path === path)!);
@@ -126,11 +128,11 @@ export function classifyLoggingLines(
 					: undefined;
 		const withUse = (line: SkippedLine): SkippedLine => (used ? { ...line, used } : line);
 		if (ml === null) {
-			skipped.push(withUse({ text, reason: 'No mL or oz amount' }));
+			skipped.push(withUse({ id, text, reason: 'No mL or oz amount' }));
 			continue;
 		}
 		if (matching.length && matching.every((source) => source.fields[PROP.stockTracking] === 'status')) {
-			skipped.push(withUse({ text, reason: 'Not tracked in mL' }));
+			skipped.push(withUse({ id, text, reason: 'Not tracked in mL' }));
 			continue;
 		}
 		// A type line lists its own bottles first, then each subtype's under the subtype's name.
