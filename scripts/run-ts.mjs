@@ -5,7 +5,11 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 // Bundles a TypeScript script and runs it: node scripts/run-ts.mjs scripts/x.ts [args]
+// pnpm passes the `--` in `pnpm run x -- --flag` through to the script (npm drops it), and
+// parseArgs would treat every argument after it as positional, so drop the first one.
 const [script, ...args] = process.argv.slice(2);
+const separator = args.indexOf('--');
+if (separator !== -1) args.splice(separator, 1);
 const directory = await mkdtemp(join(tmpdir(), 'cocktail-cabinet-script-'));
 try {
 	const entry = join(directory, 'script.mjs');
