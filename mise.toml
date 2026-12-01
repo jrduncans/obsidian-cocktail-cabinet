@@ -8,7 +8,7 @@ lockfile_platforms = ["linux-x64", "macos-arm64"]
 [tools]
 # Local development, CI and release builds all take Node.js from here. Keep
 # @types/node on the same major.
-node = "24.22.3"
+node = "26.13.1"
 # hk and the linters its steps run. ESLint and TypeScript come from the
 # project's node_modules (see [env]), so they always match package.json.
 hk = "2.15.0"
