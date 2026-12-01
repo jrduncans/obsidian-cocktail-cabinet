@@ -94,7 +94,7 @@ After changing starter ingredients, run `pnpm run catalog:docs` to regenerate th
 For development, install into a test vault from any branch, uncommitted changes included:
 
 ```sh
-pnpm run install:dev -- --vault '/path/to/test vault'
+pnpm run install:dev --vault '/path/to/test vault'
 ```
 
 It works like `install:vault` below without the clean-`main` check. Avoid symlinking the plugin folder to this repository instead: iCloud doesn't sync a symlink's target, so the plugin never reaches mobile. Generated bundles are ignored by Git.
@@ -102,7 +102,7 @@ It works like `install:vault` below without the clean-`main` check. Avoid symlin
 To install in a real vault, or update it, run from a clean `main`:
 
 ```sh
-pnpm run install:vault -- --vault '/path/to/vault'
+pnpm run install:vault --vault '/path/to/vault'
 ```
 
 It builds, copies `main.js`, `manifest.json`, and `styles.css` to `<vault>/.obsidian/plugins/cocktail-cabinet/`, keeps the vault's `data.json` settings, and asks Obsidian to reload the plugin. It refuses a branch other than `main`, uncommitted changes, and a symlinked plugin folder. Bump the version with `pnpm version patch` before an install you want to tell apart.

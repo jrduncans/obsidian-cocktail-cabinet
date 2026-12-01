@@ -19,8 +19,8 @@ If `AGENTS.local.md` exists (it is ignored by Git), read it: it lists this machi
 
 ## Local development setup
 
-- The dev vault gets a copy of the plugin, like any vault, so it syncs to mobile for phone testing. After a change you want to try there, run `pnpm run install:dev -- --vault PATH`: it builds whatever is checked out, copies it in, keeps the vault's `data.json` settings, and reloads the plugin. Builds alone don't reach the vault.
-- Real vaults take only merged work: `pnpm run install:vault -- --vault PATH` from a clean `main`. Run it only when the user asks to install or update.
+- The dev vault gets a copy of the plugin, like any vault, so it syncs to mobile for phone testing. After a change you want to try there, run `pnpm run install:dev --vault PATH`: it builds whatever is checked out, copies it in, keeps the vault's `data.json` settings, and reloads the plugin. Builds alone don't reach the vault.
+- Real vaults take only merged work: `pnpm run install:vault --vault PATH` from a clean `main`. Run it only when the user asks to install or update.
 
 ## Development conventions
 
