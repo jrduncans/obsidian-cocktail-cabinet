@@ -47,6 +47,8 @@ jobs:
             - name: Check formatting, lint and tests
               run: hk check --all --no-fail-fast --github-annotations
               env:
-                  # pinact looks up each action's commit hash through the GitHub API;
-                  # without a token it shares the runner IP's 60-requests-per-hour limit.
+                  # Turns on jactionlint's online checks (version comments that don't match
+                  # their commit, impostor commits, actions with known vulnerabilities),
+                  # which query the GitHub API with this token.
+                  JACTIONLINT_ONLINE: '1'
                   GITHUB_TOKEN: ${{ github.token }}
