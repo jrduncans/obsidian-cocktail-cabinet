@@ -14,7 +14,10 @@
 		"forceConsistentCasingInFileNames": true,
 		"allowSyntheticDefaultImports": true,
 		"resolveJsonModule": true,
-		"lib": ["ES2022", "DOM", "DOM.Iterable"]
+		"lib": ["ES2022", "DOM", "DOM.Iterable"],
+		// The plugin also runs on mobile, which has no Node.js: keep its globals and modules out of src.
+		// tests/ and scripts/ add them back in their own tsconfig.json.
+		"types": []
 	},
-	"include": ["src/**/*.ts", "scripts/**/*.ts"]
+	"include": ["src/**/*.ts"]
 }
