@@ -1,0 +1,35 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": ["github>jrduncans/renovate-config"],
+	"packageRules": [
+		{
+			"description": "The API types must match manifest.json's minAppVersion, so tsc catches newer APIs. Bump both together, by hand.",
+			"matchPackageNames": ["obsidian"],
+			"enabled": false
+		},
+		{
+			"description": "typescript-eslint doesn't support TypeScript 7 yet.",
+			"matchPackageNames": ["typescript"],
+			"matchUpdateTypes": ["major"],
+			"enabled": false
+		},
+		{
+			"description": "Match the Node.js major in mise.toml, not the newest release.",
+			"matchPackageNames": ["@types/node"],
+			"matchUpdateTypes": ["major"],
+			"enabled": false
+		},
+		{
+			"description": "eslint-plugin-obsidianmd 0.6.0 pulls in plugins that only support ESLint 9. Remove this rule once it supports ESLint 10.",
+			"matchPackageNames": ["eslint", "@eslint/js"],
+			"matchUpdateTypes": ["major"],
+			"enabled": false
+		},
+		{
+			"description": "eslint and @eslint/js majors only install together.",
+			"matchPackageNames": ["eslint", "@eslint/*"],
+			"matchUpdateTypes": ["major"],
+			"groupName": "eslint"
+		}
+	]
+}
