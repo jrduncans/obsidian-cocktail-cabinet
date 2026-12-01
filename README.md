@@ -85,11 +85,11 @@ Checks, as CI runs them:
 
 ```sh
 aube ci
-npm run build
+aube run build
 hk check --all
 ```
 
-After changing starter ingredients, run `npm run catalog:docs` to regenerate the hierarchy table and catalog history. `npm test` checks that both are current.
+After changing starter ingredients, run `npm run catalog:docs` to regenerate the hierarchy table and catalog history. `aube run test` checks that both are current.
 
 For development, install into a test vault from any branch, uncommitted changes included:
 

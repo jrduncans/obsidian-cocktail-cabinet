@@ -33,7 +33,7 @@ jobs:
             - name: Build plugin
               run: |
                   aube ci
-                  npm run build
+                  aube run --no-install build
 
             - name: Check for optional styles
               id: styles

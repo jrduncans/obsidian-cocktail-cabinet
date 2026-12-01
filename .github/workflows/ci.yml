@@ -37,9 +37,9 @@ jobs:
             # Installs from package-lock.json; fails if it is out of date.
             - run: aube ci
 
-            - run: npm run build
+            - run: aube run --no-install build
 
-            # ESLint, Prettier, tsc, the workflow linters and npm test: the same
+            # ESLint, Prettier, tsc, the workflow linters and tests: the same
             # steps as the pre-commit hook.
             - name: Check formatting, lint and tests
               run: hk check --all --no-fail-fast --github-annotations
