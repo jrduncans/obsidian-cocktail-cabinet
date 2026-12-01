@@ -46,3 +46,7 @@ jobs:
             # steps as the pre-commit hook.
             - name: Check formatting, lint and tests
               run: hk check --all --no-fail-fast --github-annotations
+              env:
+                  # pinact looks up each action's commit hash through the GitHub API;
+                  # without a token it shares the runner IP's 60-requests-per-hour limit.
+                  GITHUB_TOKEN: ${{ github.token }}
