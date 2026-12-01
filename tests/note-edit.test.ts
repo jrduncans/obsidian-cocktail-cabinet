@@ -125,6 +125,11 @@ void test('other stock, types, and families edit their own fields', () => {
 		[PROP.shoppingList]: true,
 		[PROP.family]: '[[F|F]]',
 	});
+	assert.deepEqual(planFieldEdit('bottle', {}, { shoppingList: true }), { [PROP.shoppingList]: true });
+	assert.deepEqual(planFieldEdit('ingredient', { [PROP.shoppingList]: true }, { shoppingList: false }), {
+		[PROP.shoppingList]: false,
+	});
+	assert.deepEqual(planFieldEdit('bottle', { [PROP.shoppingList]: true }, { shoppingList: true }), {});
 	assert.deepEqual(planFieldEdit('family', { [PROP.category]: '[[C|C]]' }, { parents: [] }), {
 		[PROP.category]: null,
 	});
