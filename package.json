@@ -4,6 +4,7 @@
 	"description": "Cocktail recipes and bottle inventory tools for your vault.",
 	"main": "main.js",
 	"type": "module",
+	"packageManager": "pnpm@12.24.0",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
@@ -16,11 +17,6 @@
 	},
 	"keywords": [],
 	"license": "0-BSD",
-	"overrides": {
-		"obsidian": {
-			"moment": "2.31.0"
-		}
-	},
 	"devDependencies": {
 		"@eslint/js": "^9.39.5",
 		"@types/node": "^26.6.11",

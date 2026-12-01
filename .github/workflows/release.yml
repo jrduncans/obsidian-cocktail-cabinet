@@ -22,19 +22,19 @@ jobs:
               with:
                   persist-credentials: false
 
-            # Node.js and aube at the versions in mise.toml and mise.lock; the
+            # Node.js and pnpm at the versions in mise.toml and mise.lock; the
             # linters aren't needed here.
-            - name: Set up Node.js and aube
+            - name: Set up Node.js and pnpm
               uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
               with:
                   version: 2026.12.0
-                  install_args: node aube
+                  install_args: node pnpm
                   cache: false
 
             - name: Build plugin
               run: |
-                  aube ci
-                  aube run --no-install build
+                  pnpm install --frozen-lockfile
+                  pnpm run build
 
             - name: Check for optional styles
               id: styles
