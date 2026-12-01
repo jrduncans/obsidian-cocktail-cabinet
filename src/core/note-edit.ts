@@ -6,13 +6,13 @@ import { parseTags } from './recipe-tags';
 
 /**
  * Fields **Edit cabinet note** changes. The name belongs to Rename cabinet note, and a
- * bottle's or other stock's stock, price, and shopping flag to Edit stock.
+ * bottle's or other stock's stock and price to Edit stock. The shopping flag is on both forms.
  */
 export const EDIT_FIELDS = {
 	family: [PROP.category],
 	type: [PROP.family, PROP.type, PROP.catchAll, PROP.shoppingList, PROP.abvTypical],
-	bottle: [PROP.type, PROP.volume, PROP.abv],
-	ingredient: [PROP.provides, PROP.form],
+	bottle: [PROP.type, PROP.volume, PROP.abv, PROP.shoppingList],
+	ingredient: [PROP.provides, PROP.form, PROP.shoppingList],
 	recipe: ['source', 'rating', 'tags'],
 } as const;
 export type EditableKind = keyof typeof EDIT_FIELDS;
@@ -155,7 +155,8 @@ export function planFieldEdit(kind: EditableKind, before: Record<string, unknown
 		set(PROP.catchAll, edit.catchAll);
 	}
 	if (
-		kind === 'type' &&
+		kind !== 'family' &&
+		kind !== 'recipe' &&
 		edit.shoppingList !== undefined &&
 		edit.shoppingList !== (before[PROP.shoppingList] === true)
 	) {

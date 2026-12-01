@@ -63,8 +63,7 @@ export class EditNoteModal extends CabinetForm {
 	onOpen() {
 		const { kind, properties } = this.snapshot;
 		const elsewhere = ['To change the name, use Rename cabinet note.'];
-		if (kind === 'bottle' || kind === 'ingredient')
-			elsewhere.push('Stock, price, and the shopping list are in Edit stock.');
+		if (kind === 'bottle' || kind === 'ingredient') elsewhere.push('Stock and price are in Edit stock.');
 		if (kind !== 'recipe') elsewhere.push('Edit the description and other text in the note itself.');
 		this.begin(`Edit: ${this.note.name}`, elsewhere.join(' '));
 
@@ -115,6 +114,8 @@ export class EditNoteModal extends CabinetForm {
 				},
 				'Its bottles are likely substitutes, not interchangeable: logging offers them but never picks one for you.',
 			);
+		}
+		if (kind === 'type' || kind === 'bottle' || kind === 'ingredient') {
 			this.toggle('Add to shopping list', properties[PROP.shoppingList] === true, (value) => {
 				this.edit.shoppingList = value;
 			});
