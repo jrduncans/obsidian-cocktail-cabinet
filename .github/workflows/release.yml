@@ -22,18 +22,18 @@ jobs:
               with:
                   persist-credentials: false
 
-            # The Node.js version in mise.toml and mise.lock; the linters aren't
-            # needed here.
-            - name: Set up Node.js
+            # Node.js and aube at the versions in mise.toml and mise.lock; the
+            # linters aren't needed here.
+            - name: Set up Node.js and aube
               uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
               with:
-                  install_args: node
+                  install_args: node aube
                   cache: false
 
             - name: Build plugin
               run: |
-                  npm ci
-                  npm run build
+                  aube ci
+                  aube run --no-install build
 
             - name: Check for optional styles
               id: styles

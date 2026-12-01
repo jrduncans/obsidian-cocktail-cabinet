@@ -23,7 +23,8 @@ local linters = new Mapping {
     glob = List("src/**", "tests/**", "scripts/**", "package.json", "package-lock.json")
     // Read-only for the repository: tests write only to temporary folders and repositories.
     check = new CommandSpec {
-      command = "npm test"
+      // --no-install keeps the step read-only: it never touches node_modules.
+      command = "aube run --no-install test"
       effect = "read"
     }
   }

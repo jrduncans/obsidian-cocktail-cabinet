@@ -75,20 +75,21 @@ All runtime operations stay in your vault, with one exception: when you give **A
 Tools are managed with [mise](https://mise.jdx.dev) and checks run through [hk](https://hk.jdx.dev):
 
 ```sh
-mise install   # Node.js, hk and the linters, at the versions in mise.lock
+mise install   # Node.js, aube, hk and the linters, at the versions in mise.lock
 hk install     # pre-commit hook: formatting, lint, type checks and tests
-npm install
+aube install   # or npm install; both read and write package-lock.json
 npm run dev
 ```
 
 Checks, as CI runs them:
 
 ```sh
-npm run build
+aube ci
+aube run build
 hk check --all
 ```
 
-After changing starter ingredients, run `npm run catalog:docs` to regenerate the hierarchy table and catalog history. `npm test` checks that both are current.
+After changing starter ingredients, run `npm run catalog:docs` to regenerate the hierarchy table and catalog history. `aube run test` checks that both are current.
 
 For development, install into a test vault from any branch, uncommitted changes included:
 

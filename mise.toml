@@ -9,6 +9,9 @@ lockfile_platforms = ["linux-x64", "macos-arm64"]
 # Local development, CI and release builds all take Node.js from here. Keep
 # @types/node on the same major.
 node = "26.13.1"
+# Installs dependencies from package-lock.json in CI and the hk test step.
+# Contributors can use npm instead; aube keeps package-lock.json in npm format.
+aube = "2.11.0"
 # hk and the linters its steps run. ESLint and TypeScript come from the
 # project's node_modules (see [env]), so they always match package.json.
 hk = "2.15.0"
