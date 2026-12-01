@@ -1034,6 +1034,11 @@ void test('ingredient links come only from the Ingredients section, each once, w
 	};
 	assert.deepEqual(ingredientLinkTargets(cache), ['Cocktails/Types/Gin', 'Lemon Juice', 'Orange Peel']);
 	assert.deepEqual(ingredientLinkTargets({ links: cache.links }), []);
+	const mixed = {
+		...cache,
+		headings: cache.headings.map((h) => (h.heading === 'Ingredients' ? { ...h, level: 2 } : h)),
+	};
+	assert.deepEqual(ingredientLinkTargets(mixed), ['Cocktails/Types/Gin', 'Lemon Juice', 'Orange Peel']);
 	assert.deepEqual(
 		ingredientLinkTargets({ headings: [{ heading: 'ingredients', level: 2, ...at(0) }], links: cache.links })
 			.length,

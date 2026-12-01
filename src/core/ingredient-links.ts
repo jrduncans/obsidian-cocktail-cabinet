@@ -1,3 +1,5 @@
+import { endsRecipeSection } from './recipe-sections';
+
 /** The parts of Obsidian's metadata cache this reads, so it stays testable without Obsidian. */
 interface Positioned {
 	position: { start: { offset: number } };
@@ -18,7 +20,7 @@ export function linkTarget(link: string): string {
 
 /**
  * Link targets in a recipe's Ingredients section, in order, each once: from the Ingredients heading to the next
- * heading at its level or higher. Embeds and property links aren't in the cache's `links`, so they don't count.
+ * heading that ends it (see `endsRecipeSection`). Embeds and property links aren't in the cache's `links`, so they don't count.
  */
 export function ingredientLinkTargets(cache: LinkCache): string[] {
 	const headings = cache.headings ?? [];
@@ -27,7 +29,10 @@ export function ingredientLinkTargets(cache: LinkCache): string[] {
 	const heading = headings[index]!;
 	const start = heading.position.start.offset;
 	const end =
-		headings.slice(index + 1).find((other) => other.level <= heading.level)?.position.start.offset ?? Infinity;
+		headings
+			.slice(index + 1)
+			.find((other) => endsRecipeSection(heading.level, { title: other.heading, level: other.level }))?.position
+			.start.offset ?? Infinity;
 	const targets: string[] = [];
 	for (const link of cache.links ?? []) {
 		const at = link.position.start.offset;

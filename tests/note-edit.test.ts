@@ -63,6 +63,19 @@ void test('recipe sections are read as written, with list markers removed', () =
 	assert.equal(readRecipeSections('```\n### Method\n```\n').method, '');
 });
 
+void test('a section ends at the next recipe section heading, whatever its level', () => {
+	const mixed = '### Method\n\nStir.\n\n## Description\n\nA classic.\n\n### Tasting Notes\n\n#stirred\n';
+	assert.deepEqual(readRecipeSections(mixed), {
+		ingredients: [],
+		ingredientsEditable: true,
+		method: 'Stir.',
+		description: 'A classic.',
+		tastingNotes: '#stirred',
+	});
+	assert.equal(replaceRecipeSections(mixed, { description: 'Bitter.' }), mixed.replace('A classic.', 'Bitter.'));
+	assert.equal(readRecipeSections('## Ingredients\n\n- 2 oz Rye\n\n### Method\n\nStir.\n').method, 'Stir.');
+});
+
 void test('changing a section leaves the rest of the note as it was', () => {
 	const changed = replaceRecipeSections(recipe, { method: 'Shake hard.\n\nDouble strain.' });
 	assert.equal(changed, recipe.replace('Shake.', 'Shake hard.\n\nDouble strain.'));
