@@ -34,7 +34,8 @@ jobs:
             - name: Validate hk configuration
               run: hk validate
 
-            - run: npm ci
+            # Installs from package-lock.json; fails if it is out of date.
+            - run: aube ci
 
             - run: npm run build
 
