@@ -11,8 +11,12 @@ import type { ItemView, PaneType, Plugin, WorkspaceLeaf } from 'obsidian';
 /** Registered with Page Preview, so Ctrl or Cmd hover previews the views' links as in a note. */
 export const HOVER_SOURCE = 'cocktail-cabinet';
 
+/** Links in the log form's recipe text, which preview on a plain click: the form is a modal, so they don't open. */
+export const LOG_HOVER_SOURCE = 'cocktail-cabinet-log';
+
 export function registerHoverSource(plugin: Plugin): void {
 	plugin.registerHoverLinkSource(HOVER_SOURCE, { display: 'Cocktail Cabinet', defaultMod: true });
+	plugin.registerHoverLinkSource(LOG_HOVER_SOURCE, { display: 'Cocktail Cabinet log form', defaultMod: false });
 }
 
 /** Reveal the view of `type`, wherever it is (users can drag it), or open it as a new main-area tab. */
