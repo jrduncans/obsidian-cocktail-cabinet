@@ -105,7 +105,7 @@ To install in a real vault, or update it, run from a clean `main`:
 pnpm run install:vault -- --vault '/path/to/vault'
 ```
 
-It builds, copies `main.js`, `manifest.json`, and `styles.css` to `<vault>/.obsidian/plugins/cocktail-cabinet/`, keeps the vault's `data.json` settings, and asks Obsidian to reload the plugin. It refuses a branch other than `main`, uncommitted changes, and a symlinked plugin folder. Bump the version with `npm version patch` before an install you want to tell apart.
+It builds, copies `main.js`, `manifest.json`, and `styles.css` to `<vault>/.obsidian/plugins/cocktail-cabinet/`, keeps the vault's `data.json` settings, and asks Obsidian to reload the plugin. It refuses a branch other than `main`, uncommitted changes, and a symlinked plugin folder. Bump the version with `pnpm version patch` before an install you want to tell apart.
 
 The development override in `pnpm-workspace.yaml` pins Obsidian's transitive Moment dependency to `2.31.0`. The plugin bundle keeps `obsidian` external and uses its bundled `moment` export for Daily notes; it does not bundle a separate Moment library.
 

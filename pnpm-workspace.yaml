@@ -21,3 +21,7 @@ allowBuilds:
 # so this affects only type checking and tests.
 overrides:
     obsidian>moment: 2.31.0
+
+# `pnpm version` tags releases with the bare version (0.4.1, not v0.4.1):
+# Obsidian requires the release tag to match manifest.json's version.
+tagVersionPrefix: ''
