@@ -16,7 +16,7 @@ aube = "2.11.0"
 # project's node_modules (see [env]), so they always match package.json.
 hk = "2.15.0"
 pkl = "0.33.1"
-jactionlint = "2.6.0"
+jactionlint = "v2.7.0"
 prettier = "3.10.1"
 zizmor = "1.33.1"
 
