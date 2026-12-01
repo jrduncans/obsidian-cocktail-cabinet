@@ -3,8 +3,29 @@ amends "hk:/Config.pkl"
 import "hk:/Builtins.pkl"
 // Using a coding agent? See https://hk.jdx.dev/agents
 
-local linters = new Mapping {
+// Top-level steps also form the check, fix and pre-commit hooks.
+local linters = new Mapping<String, Step> {
+  // File hygiene
+  ["trailing_whitespace"] = Builtins.trailing_whitespace
+  ["newlines"] = Builtins.newlines
+  ["mixed_line_ending"] = Builtins.mixed_line_ending
+  ["byte_order_marker"] = Builtins.byte_order_marker
+  ["check_merge_conflict"] = Builtins.check_merge_conflict
+  ["check_case_conflict"] = Builtins.check_case_conflict
+  ["check_symlinks"] = Builtins.check_symlinks
+  ["check_executables_have_shebangs"] = Builtins.check_executables_have_shebangs
+  ["check_shebang_scripts_are_executable"] = Builtins.check_shebang_scripts_are_executable
+  ["check_added_large_files"] = Builtins.check_added_large_files
+
+  // Secrets and spelling
+  ["gitleaks"] = Builtins.gitleaks
+  ["typos"] = Builtins.typos
+
+  // GitHub Actions workflows
   ["jactionlint"] = Builtins.jactionlint
+  ["pinact"] = Builtins.pinact
+
+  // TypeScript / JavaScript / JSON / CSS / Markdown
   ["eslint"] = Builtins.eslint
   ["prettier"] = Builtins.prettier
   ["tsc"] = Builtins.tsc
@@ -31,3 +52,13 @@ local linters = new Mapping {
 }
 
 steps = linters
+
+hooks {
+  // Keeps the top-level steps; this one only makes sense for a commit, so
+  // `hk check` and CI (which runs on main) skip it.
+  ["pre-commit"] {
+    steps {
+      ["no_commit_to_branch"] = Builtins.no_commit_to_branch
+    }
+  }
+}

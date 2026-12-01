@@ -76,7 +76,7 @@ Tools are managed with [mise](https://mise.jdx.dev) and checks run through [hk](
 
 ```sh
 mise install   # Node.js, pnpm, hk and the linters, at the versions in mise.lock
-hk install     # pre-commit hook: formatting, lint, type checks and tests
+hk install     # pre-commit hook: hygiene, secrets, spelling, formatting, lint, type checks and tests
 pnpm install
 pnpm run dev
 ```

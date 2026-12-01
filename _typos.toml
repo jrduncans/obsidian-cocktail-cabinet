@@ -1,0 +1,14 @@
+# Settings for typos (run by hk; see hk.pkl).
+
+[default.extend-words]
+# Spirit and liqueur names in the catalog: Havana Club Cristal, Absolut vodka,
+# Donn Beach, Combier, and jus (French for juice).
+Cristal = "Cristal"
+Absolut = "Absolut"
+Donn = "Donn"
+Combier = "Combier"
+Jus = "Jus"
+# "catch-alls", the plural of catch-all.
+alls = "alls"
+# A category with no parent category.
+unparented = "unparented"
