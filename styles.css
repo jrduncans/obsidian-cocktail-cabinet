@@ -423,6 +423,10 @@
 .cocktail-cabinet-log-text > :last-child {
 	margin-bottom: 0;
 }
+/* A note link's preview from the log form, lifted above the form; popovers otherwise sit below modals. */
+.popover.hover-popover.cocktail-cabinet-over-modal {
+	z-index: calc(var(--layer-modal) + 1);
+}
 .cocktail-cabinet-log-note:not(:empty) {
 	padding-inline-start: var(--size-4-6);
 	padding-block: var(--size-4-1);
