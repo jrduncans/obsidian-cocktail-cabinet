@@ -9,13 +9,23 @@ export const RECIPE_SECTIONS = {
 } as const;
 export type RecipeSection = keyof typeof RECIPE_SECTIONS;
 const ORDER = Object.keys(RECIPE_SECTIONS) as RecipeSection[];
+const TITLES = new Set(ORDER.map((key) => RECIPE_SECTIONS[key].toLowerCase()));
+
+/**
+ * Whether a heading ends a recipe section that starts at `level`: one at that level or higher, or another
+ * recipe section's heading at any level, since notes mix them (a `##` Description above a `###` Tasting Notes).
+ * Other subheadings, such as Garnish under Ingredients, stay inside.
+ */
+export function endsRecipeSection(level: number, heading: { title: string; level: number }): boolean {
+	return heading.level <= level || TITLES.has(heading.title.trim().toLowerCase());
+}
 
 interface Located {
 	/** Where the heading line starts. */
 	start: number;
 	/** Where the section's text starts, after the heading line. */
 	body: number;
-	/** Where the next heading of the same or a higher level starts, or the end of the note. */
+	/** Where the next heading that ends the section starts (see `endsRecipeSection`), or the end of the note. */
 	end: number;
 	level: number;
 }
@@ -66,7 +76,7 @@ function locate(content: string): Partial<Record<RecipeSection, Located>> {
 		const index = all.findIndex((heading) => heading.title.toLowerCase() === RECIPE_SECTIONS[key].toLowerCase());
 		if (index < 0) continue;
 		const heading = all[index]!;
-		const next = all.slice(index + 1).find((other) => other.level <= heading.level);
+		const next = all.slice(index + 1).find((other) => endsRecipeSection(heading.level, other));
 		result[key] = {
 			start: heading.start,
 			body: heading.body,
