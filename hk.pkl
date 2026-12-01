@@ -1,22 +1,32 @@
 amends "hk:/Config.pkl"
+
 import "hk:/Builtins.pkl"
 // Using a coding agent? See https://hk.jdx.dev/agents
 
 local linters = new Mapping {
-    ["jactionlint"] = Builtins.jactionlint
-    ["eslint"] = Builtins.eslint
-    ["prettier"] = Builtins.prettier
-    ["tsc"] = Builtins.tsc
-    ["zizmor"] = Builtins.zizmor
-    // Unit tests and the catalog checks; under a second. CI runs them too (.github/workflows/lint.yml).
-    ["test"] = new Step {
-        glob = List("src/**", "tests/**", "scripts/**", "package.json", "package-lock.json")
-        // Read-only for the repository: tests write only to temporary folders and repositories.
-        check = new CommandSpec {
-            command = "npm test"
-            effect = "read"
-        }
+  ["jactionlint"] = Builtins.jactionlint
+  ["eslint"] = Builtins.eslint
+  ["prettier"] = Builtins.prettier
+  ["tsc"] = Builtins.tsc
+  ["zizmor"] = Builtins.zizmor
+  // Tool configuration
+  ["mise"] = Builtins.mise
+  // Plain pkl can't resolve the hk: URIs above, so hand them to `hk read`.
+  ["pkl"] = (Builtins.pkl) {
+    check {
+      command = "pkl eval --external-module-reader 'hk=hk read' {{files}} >/dev/null"
     }
+  }
+  ["pkl_format"] = Builtins.pkl_format
+  // Unit tests and the catalog checks; under a second. CI runs them through `hk check`.
+  ["test"] = new Step {
+    glob = List("src/**", "tests/**", "scripts/**", "package.json", "package-lock.json")
+    // Read-only for the repository: tests write only to temporary folders and repositories.
+    check = new CommandSpec {
+      command = "npm test"
+      effect = "read"
+    }
+  }
 }
 
 steps = linters

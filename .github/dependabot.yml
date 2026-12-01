@@ -14,7 +14,7 @@ updates:
           - dependency-name: typescript
             update-types:
                 - version-update:semver-major
-          # Match the oldest Node.js version CI tests, not the newest release.
+          # Match the Node.js major in mise.toml, not the newest release.
           - dependency-name: '@types/node'
             update-types:
                 - version-update:semver-major

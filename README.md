@@ -72,19 +72,20 @@ All runtime operations stay in your vault, with one exception: when you give **A
 
 ## Development
 
-Use Node.js 20+ and npm:
+Tools are managed with [mise](https://mise.jdx.dev) and checks run through [hk](https://hk.jdx.dev):
 
 ```sh
+mise install   # Node.js, hk and the linters, at the versions in mise.lock
+hk install     # pre-commit hook: formatting, lint, type checks and tests
 npm install
 npm run dev
 ```
 
-Checks:
+Checks, as CI runs them:
 
 ```sh
-npm test
 npm run build
-npm run lint
+hk check --all
 ```
 
 After changing starter ingredients, run `npm run catalog:docs` to regenerate the hierarchy table and catalog history. `npm test` checks that both are current.

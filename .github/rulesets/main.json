@@ -28,11 +28,7 @@
 			"parameters": {
 				"do_not_enforce_on_create": true,
 				"strict_required_status_checks_policy": true,
-				"required_status_checks": [
-					{ "context": "build (20.x)", "integration_id": 15368 },
-					{ "context": "build (22.x)", "integration_id": 15368 },
-					{ "context": "build (24.x)", "integration_id": 15368 }
-				]
+				"required_status_checks": [{ "context": "Check", "integration_id": 15368 }]
 			}
 		}
 	],
