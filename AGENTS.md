@@ -24,8 +24,8 @@ If `AGENTS.local.md` exists (it is ignored by Git), read it: it lists this machi
 
 ## Development conventions
 
-- Use Node.js 20+, npm, TypeScript, and esbuild. Run development commands from this repository; see `package.json` for scripts.
-- Before finishing code changes, run `npm test`, `npm run build`, and `npm run lint`. The hk pre-commit hook (`hk.pkl`) runs eslint, prettier, `tsc`, and `npm test` on commits touching code, and CI (`.github/workflows/lint.yml`) runs build, tests, and lint on pushes to `main`. After changing the starter catalog, run `npm run catalog:docs`; tests check the generated hierarchy for drift.
+- Tools are managed with mise (`mise.toml`, locked in `mise.lock`): Node.js, hk, and the linters. ESLint and TypeScript run from `node_modules/.bin`, which mise puts on the path. Use npm, TypeScript, and esbuild; run development commands from this repository; see `package.json` for scripts. After changing a tool version in `mise.toml`, run `mise lock`.
+- Before finishing code changes, run `npm run build` and `hk check` (eslint, prettier, `tsc`, the workflow and tool-config linters, and `npm test`). The hk pre-commit hook (`hk.pkl`) runs the same steps on staged files, and CI (`.github/workflows/ci.yml`) runs `npm run build` and `hk check --all` on pull requests and pushes to `main`. After changing the starter catalog, run `npm run catalog:docs`; tests check the generated hierarchy for drift.
 - Keep `src/main.ts` focused on plugin lifecycle and registration. Put feature logic in focused modules; consider splitting files beyond 200–300 lines. Keep pure cocktail logic separate from Obsidian I/O.
 - Use browser-compatible APIs and small dependencies. The plugin supports mobile; keep `minAppVersion` accurate for APIs in use.
 - Don't hide or disable features by platform. "Desktop first" in the docs sets testing and layout priority; it doesn't mean gating with `Platform.isMobile`. A rough mobile layout is acceptable, because the feature has to appear on mobile for its issues to be found.

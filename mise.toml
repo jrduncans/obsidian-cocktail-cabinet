@@ -1,10 +1,22 @@
+[settings]
+# Record exact versions and checksums in mise.lock; CI installs with --locked.
+lockfile = true
+# Lock only where tools are installed: CI (linux-x64) and local development
+# (macos-arm64).
+lockfile_platforms = ["linux-x64", "macos-arm64"]
+
 [tools]
+# Local development, CI and release builds all take Node.js from here. Keep
+# @types/node on the same major.
+node = "24.22.3"
+# hk and the linters its steps run. ESLint and TypeScript come from the
+# project's node_modules (see [env]), so they always match package.json.
 hk = "2.15.0"
-jactionlint = "2.5.0"
-"npm:eslint" = "9.39.4"
-"npm:typescript" = "5.9.3"
-prettier = "3.10.0"
-zizmor = "1.32.0"
+pkl = "0.33.1"
+jactionlint = "2.6.0"
+prettier = "3.10.1"
+zizmor = "1.33.1"
 
 [env]
+_.path = ["{{config_root}}/node_modules/.bin"]
 ESLINT_FLAGS = "unstable_native_nodejs_ts_config"

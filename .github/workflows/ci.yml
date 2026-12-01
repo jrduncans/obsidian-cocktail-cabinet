@@ -1,0 +1,44 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+        branches: ['**']
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    check:
+        name: Check
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            # Installs Node.js, hk and the linters in mise.toml, with --locked
+            # since the repository has a mise.lock.
+            - name: Set up mise tools
+              uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+
+            - name: Verify mise.lock covers every tool and platform
+              run: mise lock --check
+
+            - name: Validate hk configuration
+              run: hk validate
+
+            - run: npm ci
+
+            - run: npm run build
+
+            # ESLint, Prettier, tsc, the workflow linters and npm test: the same
+            # steps as the pre-commit hook.
+            - name: Check formatting, lint and tests
+              run: hk check --all --no-fail-fast --github-annotations
