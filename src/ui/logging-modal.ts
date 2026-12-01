@@ -31,6 +31,7 @@ import { LinkTextModal } from './link-text';
 import { defaultLinkSource, wordingLink } from '../core/link-text';
 import { undoNotice } from './undo-log-modal';
 import { LogChecklist } from './log-checklist';
+import { LogRecipeText } from './log-recipe-text';
 import { renderBottleNow, showRowMenu } from './log-bottle-now';
 import type { BottleNow } from './log-bottle-now';
 
@@ -77,6 +78,7 @@ export class LoggingModal extends Modal {
 	private dailySetting?: Setting;
 	private dailyToggle?: ToggleComponent;
 	private checklist = new LogChecklist(ingredientLabel);
+	private recipeText = new LogRecipeText(this.app);
 
 	private recipe?: CabinetNote;
 	private oneOff?: OneOff;
@@ -280,6 +282,7 @@ export class LoggingModal extends Modal {
 			if (Array.isArray(choice)) this.renderParts(item, line, choice);
 			this.rowNotes.set(line.id, item.createDiv({ cls: 'cocktail-cabinet-log-note' }));
 		}
+		if (review.recipe) this.recipeText.render(this.contentEl, review.content, review.recipe.path);
 		this.previewEl = this.contentEl.createDiv();
 		new Setting(this.contentEl).setName('Date').addText((input) => {
 			input.inputEl.type = 'date';
@@ -791,6 +794,7 @@ export class LoggingModal extends Modal {
 
 	onClose() {
 		this.closed = true;
+		this.recipeText.unload();
 		this.contentEl.empty();
 	}
 }
