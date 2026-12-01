@@ -8,8 +8,8 @@ import { join, resolve } from 'node:path';
 /**
  * Keeps `src/catalog/history.json`: every value each catalog field has had, by entry ID, so the plugin
  * can tell a starter note nobody changed (it matches some catalog value) from one the user edited
- * (docs/ownership.md). Run through `npm run catalog:docs` after changing the catalog; `--check` (in
- * `npm test`) fails when a current value is missing. `--from-git` rebuilds it from every committed
+ * (docs/ownership.md). Run through `pnpm run catalog:docs` after changing the catalog; `--check` (in
+ * `pnpm test`) fails when a current value is missing. `--from-git` rebuilds it from every committed
  * version of the catalog plus the working tree.
  */
 const HISTORY = 'src/catalog/history.json';
@@ -90,7 +90,7 @@ try {
 	if (process.argv.includes('--check')) {
 		// Compare the file itself: fields only ever empty are re-added above, then pruned.
 		if (content !== (await readFile(HISTORY, 'utf8'))) {
-			process.stderr.write('Catalog history is missing current values. Run npm run catalog:docs.\n');
+			process.stderr.write('Catalog history is missing current values. Run pnpm run catalog:docs.\n');
 			process.exitCode = 1;
 		}
 	} else await writeFile(HISTORY, content);

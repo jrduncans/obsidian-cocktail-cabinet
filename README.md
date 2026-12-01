@@ -75,26 +75,26 @@ All runtime operations stay in your vault, with one exception: when you give **A
 Tools are managed with [mise](https://mise.jdx.dev) and checks run through [hk](https://hk.jdx.dev):
 
 ```sh
-mise install   # Node.js, aube, hk and the linters, at the versions in mise.lock
+mise install   # Node.js, pnpm, hk and the linters, at the versions in mise.lock
 hk install     # pre-commit hook: formatting, lint, type checks and tests
-aube install   # or npm install; both read and write package-lock.json
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 Checks, as CI runs them:
 
 ```sh
-aube ci
-aube run build
+pnpm install --frozen-lockfile
+pnpm run build
 hk check --all
 ```
 
-After changing starter ingredients, run `npm run catalog:docs` to regenerate the hierarchy table and catalog history. `aube run test` checks that both are current.
+After changing starter ingredients, run `pnpm run catalog:docs` to regenerate the hierarchy table and catalog history. `pnpm test` checks that both are current.
 
 For development, install into a test vault from any branch, uncommitted changes included:
 
 ```sh
-npm run install:dev -- --vault '/path/to/test vault'
+pnpm run install:dev -- --vault '/path/to/test vault'
 ```
 
 It works like `install:vault` below without the clean-`main` check. Avoid symlinking the plugin folder to this repository instead: iCloud doesn't sync a symlink's target, so the plugin never reaches mobile. Generated bundles are ignored by Git.
@@ -102,12 +102,12 @@ It works like `install:vault` below without the clean-`main` check. Avoid symlin
 To install in a real vault, or update it, run from a clean `main`:
 
 ```sh
-npm run install:vault -- --vault '/path/to/vault'
+pnpm run install:vault -- --vault '/path/to/vault'
 ```
 
-It builds, copies `main.js`, `manifest.json`, and `styles.css` to `<vault>/.obsidian/plugins/cocktail-cabinet/`, keeps the vault's `data.json` settings, and asks Obsidian to reload the plugin. It refuses a branch other than `main`, uncommitted changes, and a symlinked plugin folder. Bump the version with `npm version patch` before an install you want to tell apart.
+It builds, copies `main.js`, `manifest.json`, and `styles.css` to `<vault>/.obsidian/plugins/cocktail-cabinet/`, keeps the vault's `data.json` settings, and asks Obsidian to reload the plugin. It refuses a branch other than `main`, uncommitted changes, and a symlinked plugin folder. Bump the version with `pnpm version patch` before an install you want to tell apart.
 
-The development override pins Obsidian's transitive Moment dependency to `2.31.0`. The plugin bundle keeps `obsidian` external and uses its bundled `moment` export for Daily notes; it does not bundle a separate Moment library.
+The development override in `pnpm-workspace.yaml` pins Obsidian's transitive Moment dependency to `2.31.0`. The plugin bundle keeps `obsidian` external and uses its bundled `moment` export for Daily notes; it does not bundle a separate Moment library.
 
 ## License
 

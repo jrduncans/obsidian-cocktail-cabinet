@@ -40,7 +40,7 @@ try {
 	});
 	const content =
 		'# Starter hierarchy\n\n' +
-		'Generated from `src/catalog/catalog.ts`. Run `npm run catalog:docs` after changing the defaults; `npm test` checks that this table is current.\n\n' +
+		'Generated from `src/catalog/catalog.ts`. Run `pnpm run catalog:docs` after changing the defaults; `pnpm test` checks that this table is current.\n\n' +
 		'Ingredient types are the starting point. Families and categories are optional groupings. A dash means no parent, not missing information.\n\n' +
 		`${types.length} ingredient types, ${families.length} families, ${categories.length} categories, and ${bottles.length} reference bottle${bottles.length === 1 ? '' : 's'}.\n\n` +
 		'Names below are the proper displayed names. Filenames use plain Latin characters; generated links display the proper name, for example `[[Cocktails/Families/Cachaca|Cachaça]]`.\n\n' +
@@ -65,7 +65,7 @@ try {
 	if (process.argv.includes('--check')) {
 		const existing = await readFile(path, 'utf8');
 		if (existing !== content) {
-			process.stderr.write('Starter hierarchy is out of date. Run npm run catalog:docs.\n');
+			process.stderr.write('Starter hierarchy is out of date. Run pnpm run catalog:docs.\n');
 			process.exitCode = 1;
 		}
 	} else {

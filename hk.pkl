@@ -20,11 +20,12 @@ local linters = new Mapping {
   ["pkl_format"] = Builtins.pkl_format
   // Unit tests and the catalog checks; under a second. CI runs them through `hk check`.
   ["test"] = new Step {
-    glob = List("src/**", "tests/**", "scripts/**", "package.json", "package-lock.json")
+    glob = List("src/**", "tests/**", "scripts/**", "package.json", "pnpm-lock.yaml")
     // Read-only for the repository: tests write only to temporary folders and repositories.
     check = new CommandSpec {
-      // --no-install keeps the step read-only: it never touches node_modules.
-      command = "aube run --no-install test"
+      // verify-deps-before-run=error keeps the step read-only: pnpm otherwise
+      // installs before running, and this fails instead when node_modules is stale.
+      command = "pnpm --config.verify-deps-before-run=error run test"
       effect = "read"
     }
   }

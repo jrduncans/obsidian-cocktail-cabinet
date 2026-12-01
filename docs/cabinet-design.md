@@ -142,7 +142,7 @@ The remaining branches retain their previous draft classifications for later foc
 - Omit Navy Strength Rum as a separate starter type; the user considers it insufficiently useful beyond its current Mister Fogg assignment. Planteray Mister Fogg belongs to Blended Overproof Rum in the intended classification. Keep the existing knowledge-vault bottle/type/recipe links unchanged during this review: FALSE IDOL still references Navy Strength Rum, so future adoption must decide how to preserve that requirement before retiring the legacy type.
 - Omit the separate non-overproof Unaged Jamaican Rum starter type. The user knows products such as Rum Bar Silver exist but has not encountered a recipe calling for that role. Keep Unaged Overproof Jamaican Rum; the bounded starter should reflect recipe needs rather than every existing rum style.
 
-The hierarchy table is generated from the catalog with `npm run catalog:docs`; `npm test` checks it for drift. Tests also assert selected reviewed classifications so that a synchronized table cannot silently reintroduce those old defaults.
+The hierarchy table is generated from the catalog with `pnpm run catalog:docs`; `pnpm test` checks it for drift. Tests also assert selected reviewed classifications so that a synchronized table cannot silently reintroduce those old defaults.
 
 ## Adoption and logging decisions
 

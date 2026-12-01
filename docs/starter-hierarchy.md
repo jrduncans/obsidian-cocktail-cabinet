@@ -1,6 +1,6 @@
 # Starter hierarchy
 
-Generated from `src/catalog/catalog.ts`. Run `npm run catalog:docs` after changing the defaults; `npm test` checks that this table is current.
+Generated from `src/catalog/catalog.ts`. Run `pnpm run catalog:docs` after changing the defaults; `pnpm test` checks that this table is current.
 
 Ingredient types are the starting point. Families and categories are optional groupings. A dash means no parent, not missing information.
 
