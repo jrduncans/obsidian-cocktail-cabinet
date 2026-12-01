@@ -18,7 +18,6 @@ hk = "2.15.0"
 pkl = "0.33.1"
 jactionlint = "v2.7.0"
 prettier = "3.10.1"
-zizmor = "1.33.1"
 
 [env]
 _.path = ["{{config_root}}/node_modules/.bin"]
