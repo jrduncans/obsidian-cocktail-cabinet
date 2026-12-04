@@ -1,4 +1,4 @@
-import { NUMBER, splitSavedLine } from './recipe-amount';
+import { NUMBER, plainFractions, splitSavedLine } from './recipe-amount';
 import type { VolumeUnit } from './recipe-amount';
 
 /**
@@ -61,7 +61,7 @@ Object.assign(FRACTIONS, { '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 
 
 /** The value of a number as recipes write it: `1 1/2`, `1½`, `2⁄3`, `.75`, or `22,5`. */
 function writtenNumber(number: string): number | null {
-	const text = number.replace(/⁄/g, '/').trim();
+	const text = plainFractions(number).trim();
 	const character = text.match(/^(\d*)\s*([¼½¾⅓⅔⅛⅜⅝⅞])$/);
 	if (character) return Number(character[1] || 0) + FRACTIONS[character[2]!]!;
 	const fraction = text.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);

@@ -641,3 +641,51 @@ void test('an inline garnish line keeps its wording, and a bare label without a 
 		],
 	);
 });
+
+void test('a recipe card copied as plain text keeps every ingredient', () => {
+	const result = parseRecipeText(
+		'Fall Drink\nPRINT ME\n¾ oz/22.5 ml rye\n2 dashes tincture*\n1 large strip orange peel\nCombine all ingredients.\nStir.\n*To make tincture, soak 4 ounces cinnamon.\n\nRecipe printed courtesy of example.test',
+	);
+	assert.equal(result.name, 'Fall Drink');
+	assert.deepEqual(result.ingredients, [
+		{ amount: '¾ oz/22.5 ml', text: 'rye' },
+		{ amount: '2 dashes', text: 'tincture*' },
+		{ amount: '', text: '1 large strip orange peel' },
+	]);
+	assert.equal(result.method, 'Combine all ingredients.\nStir.');
+	assert.equal(result.description, '*To make tincture, soak 4 ounces cinnamon.');
+});
+
+void test('a pasted heading above measured lines names the recipe; other headed lists stay in Description', () => {
+	const card = parseRecipeText(
+		'### Fall Drink\n- 1 oz gin\n- 1 oz lime\n\nShake.\n\n### Tincture\n- 1 oz rum\n- 2 oz tea',
+	);
+	assert.equal(card.name, 'Fall Drink');
+	assert.equal(card.ingredients.length, 2);
+	assert.equal(card.method, 'Shake.');
+	assert.match(card.description, /### Tincture\n- 1 oz rum/);
+	assert.equal(parseRecipeText('# Test\n## Shopping\n- Buy a shaker\n- 1 oz gin').ingredients.length, 0);
+});
+
+void test('a volume echoed against the unit is part of the amount and pours once', () => {
+	assert.equal(recipeVolumeMl('¾ oz/22.5 ml', 'ml'), 22.5);
+	assert.ok(Math.abs(recipeVolumeMl('¾ oz/22.5 ml')! - 22.18) < 0.01);
+	assert.equal(recipeVolumeMl('30 ml/1 oz', 'ml'), 30);
+	assert.ok(Math.abs(recipeVolumeMl('1/2 oz')! - 14.79) < 0.01);
+});
+
+void test('a mixed number run together reads as whole and fraction, never as an improper fraction', () => {
+	const ounces = (amount: string) => Number((recipeVolumeMl(amount)! / 29.5735295625).toFixed(4));
+	assert.equal(ounces('13⁄4 oz'), 1.75);
+	assert.equal(ounces('11/2 oz/45 ml'), 1.5);
+	assert.equal(ounces('21/4 oz'), 2.25);
+	assert.equal(ounces('12/3 oz'), 1.6667);
+	// Already proper, already spaced, or not a whole number and a proper fraction.
+	assert.equal(ounces('11/16 oz'), 0.6875);
+	assert.equal(ounces('1 3/4 oz'), 1.75);
+	assert.equal(ounces('3/4 oz'), 0.75);
+	assert.equal(ounces('3/2 oz'), 1.5);
+	assert.equal(ounces('10/4 oz'), 2.5);
+	assert.equal(fractionAmount('13⁄4 oz/50 ml'), '1¾ oz/50 ml');
+	assert.equal(fractionAmount('1 3/4 oz'), '1¾ oz');
+});

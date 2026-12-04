@@ -107,6 +107,28 @@ void test('microdata ingredients skip hidden duplicates in the text, and a garni
 	assert.equal(recipe.method.match(/Shake with ice/g)?.length, 1);
 });
 
+void test('a recipe card below an introduction is read, with its footnote in Description', () => {
+	const { recipe } = read(
+		page(
+			'',
+			`<h1>Fall Drink</h1><div class="post-content"><p>The story of this drink.</p><h3>Fall Drink <small><a href="?print=true">Print Me</a></small></h3>
+			<ul><li>&frac34; oz/22.5 ml rye</li><li>2 dashes tincture*</li><li>1 large strip orange peel</li></ul>
+			<ol><li>Combine all ingredients.</li><li>Stir with ice.</li></ol>
+			<p>*To make tincture, soak 4 ounces cinnamon.</p><p>Recipe printed courtesy of example.test</p></div>`,
+		),
+	);
+	assert.equal(recipe.name, 'Fall Drink');
+	assert.deepEqual(recipe.ingredients, [
+		{ amount: '¾ oz/22.5 ml', text: 'rye' },
+		{ amount: '2 dashes', text: 'tincture*' },
+		{ amount: '', text: '1 large strip orange peel' },
+	]);
+	assert.match(recipe.method, /^1\. Combine all ingredients\.\s+1\. Stir with ice\.$/);
+	assert.match(recipe.description, /^\*To make tincture/);
+	assert.match(recipe.description, /The story of this drink/);
+	assert.doesNotMatch(JSON.stringify(recipe), /print/i);
+});
+
 void test('a blog post without recipe data is read from its body and named by its title', () => {
 	const html = page(
 		'',

@@ -4,6 +4,7 @@ import { scaledLine, splitAmounts, volumeAmount } from '../src/core/scaled-amoun
 import { recipeVolumeMl } from '../src/core/recipe-amount';
 
 void test('one serving, or no usable count, leaves the line as written', () => {
+	assert.equal(scaledLine('13⁄4 oz/50 ml scotch', 2), '3½ oz/100 ml scotch');
 	assert.equal(scaledLine('3/4 oz [[Lime Juice]]', 1), '3/4 oz [[Lime Juice]]');
 	assert.equal(scaledLine('3/4 oz [[Lime Juice]]', Number.NaN), '3/4 oz [[Lime Juice]]');
 	assert.equal(scaledLine('3/4 oz [[Lime Juice]]', 0), '3/4 oz [[Lime Juice]]');
