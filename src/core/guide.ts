@@ -165,7 +165,7 @@ ${viewOpenLink('can-make')} opens a pane beside your notes listing every recipe 
 - **Check stock**: something is Unknown; go and look.
 - **Missing one** and **Missing more**: what's missing, short of a pour, or not linked.
 
-Filter by an ingredient, rating, or tag. Within each group, your highest-rated recipes you haven't made lately come first. **What should I buy?** is in ${page('Shopping')}.
+Filter by an ingredient, rating, or tag. Within each group, your highest-rated recipes you haven't made lately come first; **Sort** can put the least recently made (never made first), recently added, or lowest in alcohol first instead. **What should I buy?** is in ${page('Shopping')}.
 
 On a bottle, other stock, type, or family, **What can I make with this?** narrows the list to recipes using it. On a recipe, **Can I make this?** checks each line, with buttons to fix stock or link a line.
 

@@ -390,7 +390,12 @@ export function drinksText(
 ): string {
 	if (estimate.basis === 'none' || estimate.abv === null || !(servings > 0)) return '';
 	const lead = estimate.basis === 'partial' ? '≥ ' : '≈ ';
-	const drinks = standardDrinks(estimate.alcoholMl * servings, unit).toFixed(1);
+	return `${lead}${drinksCount(estimate.alcoholMl * servings, unit)}`;
+}
+
+/** “1.6 drinks”, or “2.8 units” for UK units. */
+export function drinksCount(alcoholMl: number, unit: keyof typeof STANDARD_DRINK_GRAMS): string {
+	const drinks = standardDrinks(alcoholMl, unit).toFixed(1);
 	const noun = unit === 'uk' ? (drinks === '1.0' ? 'unit' : 'units') : drinks === '1.0' ? 'drink' : 'drinks';
-	return `${lead}${drinks} ${noun}`;
+	return `${drinks} ${noun}`;
 }

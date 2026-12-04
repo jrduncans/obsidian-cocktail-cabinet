@@ -18,6 +18,8 @@ import type { RecipeEntry, RecipeFilter } from '../src/core/availability-lists';
 import { canMakeReport, makeableReport, parseListFlags, toBuyReport } from '../src/core/availability-report';
 import { stockSnapshot } from '../src/core/logging-stock';
 import type { StockSource } from '../src/core/logging-stock';
+import { sortRecipes, sortValue } from '../src/core/recipe-sort';
+import type { RecipeSort } from '../src/core/recipe-sort';
 import { DEFAULT_RESTOCK } from '../src/core/restock';
 import { PROP } from '../src/core/schema';
 import type { CabinetNote, NoteKind } from '../src/core/schema';
@@ -236,6 +238,8 @@ const entry = (
 	name,
 	rating: null,
 	lastMade: null,
+	created: null,
+	alcohol: null,
 	tags: [],
 	availability: recipe(lines, sources),
 	...extra,
@@ -406,4 +410,47 @@ void test('a qualified amount is compared with stock as the stated amount', () =
 	const stock = [bottle(plain, 40)];
 	assert.equal(only('1 heaping ounce [[Plain Bourbon]]', stock).state, only('1 oz [[Plain Bourbon]]', stock).state);
 	assert.equal(only('scant 2 oz [[Plain Bourbon]]', stock).state, 'short');
+});
+
+void test('sorts within a status: ties by rating, then name; incomplete alcohol estimates last', () => {
+	const lines = ['2 oz [[Bourbon]]'];
+	const complete = (ml: number) => ({ ml, partial: false });
+	const entries = [
+		entry('Recent', lines, stock, {
+			rating: 5,
+			lastMade: '2026-11-20',
+			created: '2026-07-01',
+			alcohol: complete(30),
+		}),
+		entry('Old', lines, stock, { rating: 2, lastMade: '2026-03-02', created: '2026-11-01', alcohol: complete(0) }),
+		entry('Never B', lines, stock, { created: '2026-07-01', alcohol: { ml: 1, partial: true } }),
+		entry('Never A', lines, stock),
+		entry('Never rated', lines, stock, { rating: 3, created: '2026-07-01' }),
+	];
+	const names = (sort: RecipeSort) => sortRecipes(entries, sort).map((item) => item.name);
+	assert.deepEqual(names('rating'), ['Recent', 'Never rated', 'Old', 'Never A', 'Never B']);
+	assert.deepEqual(names('last-made'), ['Never rated', 'Never A', 'Never B', 'Old', 'Recent']);
+	assert.deepEqual(names('added'), ['Old', 'Recent', 'Never rated', 'Never B', 'Never A']);
+	assert.deepEqual(names('alcohol'), ['Old', 'Recent', 'Never rated', 'Never A', 'Never B']);
+	assert.deepEqual(
+		recipeSections(entries, notes, { unrated: true }, (list) => sortRecipes(list, 'added'))[0]!.recipes.map(
+			(item) => item.name,
+		),
+		['Never B', 'Never A'],
+	);
+});
+
+void test('rows show the sort value, not its name', () => {
+	const made = entry('Made', [], stock, {
+		lastMade: '2026-03-02',
+		created: '2026-07-01',
+		alcohol: { ml: 17.7, partial: true },
+	});
+	const blank = entry('Blank', [], stock);
+	const values = (sort: RecipeSort) => [made, blank].map((item) => sortValue(item, sort, 'us'));
+	assert.deepEqual(values('rating'), ['', '']);
+	assert.deepEqual(values('last-made'), ['2026-03-02', 'Never']);
+	assert.deepEqual(values('added'), ['2026-07-01', '']);
+	assert.deepEqual(values('alcohol'), ['≥ 1.0 drink', 'No estimate']);
+	assert.equal(sortValue(made, 'alcohol', 'uk'), '≥ 1.7 units');
 });

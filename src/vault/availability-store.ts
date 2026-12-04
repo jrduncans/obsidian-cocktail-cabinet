@@ -9,6 +9,7 @@ import type { VolumeUnit } from '../core/recipe-amount';
 import { parseRating, PROP } from '../core/schema';
 import type { CabinetNote } from '../core/schema';
 import type { CabinetStore } from './cabinet-store';
+import { ESTIMATE_PROPS } from './recipe-sync';
 
 export interface CabinetAvailability {
 	notes: CabinetNote[];
@@ -73,6 +74,8 @@ export class AvailabilityStore {
 		const file = this.file(note.path);
 		const properties = (await this.read(fresh, [note.path])).get(note.path)!;
 		const lastMade = properties[PROP.lastMade];
+		const alcohol = properties[ESTIMATE_PROPS.alcohol];
+		const basis = properties[ESTIMATE_PROPS.basis];
 		const cache = this.app.metadataCache.getFileCache(file);
 		const content = fresh ? await this.app.vault.read(file) : await this.app.vault.cachedRead(file);
 		return {
@@ -80,6 +83,10 @@ export class AvailabilityStore {
 			name: note.name,
 			rating: parseRating(properties.rating) ?? null,
 			lastMade: typeof lastMade === 'string' && lastMade ? lastMade : null,
+			created:
+				(typeof properties.created === 'string' && /^\d{4}-\d{2}-\d{2}/.exec(properties.created)?.[0]) || null,
+			alcohol:
+				typeof alcohol === 'number' && basis !== 'none' ? { ml: alcohol, partial: basis === 'partial' } : null,
 			tags: [
 				...new Set((cache ? (getAllTags(cache) ?? []) : []).map((tag) => tag.replace(/^#/, '').toLowerCase())),
 			],

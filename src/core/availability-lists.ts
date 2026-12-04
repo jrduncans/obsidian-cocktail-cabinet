@@ -10,6 +10,10 @@ export interface RecipeEntry {
 	name: string;
 	rating: number | null;
 	lastMade: string | null;
+	/** When the recipe was added (`YYYY-MM-DD`). */
+	created: string | null;
+	/** One serving's ethanol, a lower bound when `partial`; null with no estimate. */
+	alcohol: { ml: number; partial: boolean } | null;
 	/** Lowercase, without `#`. */
 	tags: string[];
 	availability: RecipeAvailability;
@@ -31,6 +35,7 @@ export interface RecipeFilter {
 	uses?: string;
 	statuses?: readonly RecipeStatus[];
 	minRating?: number;
+	unrated?: boolean;
 	tag?: string;
 }
 
@@ -48,6 +53,7 @@ export function filterRecipes(
 				(related && entry.availability.lines.some((line) => line.targets.some((path) => related.has(path))))) &&
 			(!filter.statuses?.length || filter.statuses.includes(entry.availability.status)) &&
 			(!filter.minRating || (entry.rating ?? 0) >= filter.minRating) &&
+			(!filter.unrated || !entry.rating) &&
 			(!tag || entry.tags.includes(tag)),
 	);
 }
@@ -161,16 +167,17 @@ export const STATUS_LABELS: Record<RecipeStatus, string> = {
 	'missing-more': 'Missing more',
 };
 
-/** Recipes filtered and sorted, then grouped by status, every status present even when empty. */
+/** Recipes filtered, then grouped by status and sorted within it, every status present even when empty. */
 export function recipeSections(
 	entries: readonly RecipeEntry[],
 	notes: readonly CabinetNote[],
 	filter: RecipeFilter,
+	sort: (recipes: RecipeEntry[]) => RecipeEntry[] = (recipes) => recipes.sort(compareRecipes),
 ): { status: RecipeStatus; recipes: RecipeEntry[] }[] {
-	const sorted = filterRecipes(entries, notes, filter).sort(compareRecipes);
+	const matching = filterRecipes(entries, notes, filter);
 	return RECIPE_STATUSES.map((status) => ({
 		status,
-		recipes: sorted.filter((entry) => entry.availability.status === status),
+		recipes: sort(matching.filter((entry) => entry.availability.status === status)),
 	}));
 }
 
