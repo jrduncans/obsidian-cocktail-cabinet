@@ -1,4 +1,5 @@
-import { DEFAULT_VOLUME_UNIT, lineVolumeMl } from './recipe-amount';
+import { readLine } from './line-reading';
+import { DEFAULT_VOLUME_UNIT } from './recipe-amount';
 import type { VolumeUnit } from './recipe-amount';
 import { isWithin, parentType, pathIndex, swapTypes } from './relationships';
 import { PROP } from './schema';
@@ -10,7 +11,10 @@ import { ingredientLines } from './unlinked-lines';
 export interface CountedLine {
 	id: number;
 	text: string;
+	/** The pour per serving; a range's midpoint, which the review lets you change. */
 	ml: number;
+	/** A range's ends per serving, as in `1–2 oz`. */
+	range?: { lowMl: number; highMl: number };
 	targets: string[];
 	candidates: string[];
 	/** Stocked bottles sharing a named bottle's catch-all type: offered as likely substitutes, never preselected. */
@@ -99,7 +103,16 @@ export function classifyLoggingLines(
 				}),
 			),
 		];
-		const ml = lineVolumeMl(text, volumeUnit);
+		const reading = readLine(text, volumeUnit);
+		// Dashes are too small to matter to stock, and a top's pour would be a guess.
+		const ml = reading.shape === 'measured' || reading.shape === 'range' ? reading.ml : null;
+		const range = reading.shape === 'range' ? { lowMl: reading.lowMl, highMl: reading.highMl } : undefined;
+		const unsubtracted =
+			reading.shape === 'dash'
+				? 'Too small to matter'
+				: reading.shape === 'top'
+					? 'No amount given'
+					: 'No mL or oz amount';
 		const link = { line: id, raw };
 		if (!links.length) {
 			skipped.push({ id, text, reason: 'Not linked', ...(ml === null ? {} : { link }) });
@@ -128,7 +141,7 @@ export function classifyLoggingLines(
 					: undefined;
 		const withUse = (line: SkippedLine): SkippedLine => (used ? { ...line, used } : line);
 		if (ml === null) {
-			skipped.push(withUse({ id, text, reason: 'No mL or oz amount' }));
+			skipped.push(withUse({ id, text, reason: unsubtracted }));
 			continue;
 		}
 		if (matching.length && matching.every((source) => source.fields[PROP.stockTracking] === 'status')) {
@@ -156,6 +169,7 @@ export function classifyLoggingLines(
 			id,
 			text,
 			ml,
+			...(range ? { range } : {}),
 			targets,
 			candidates,
 			alternatives,

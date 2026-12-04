@@ -40,6 +40,8 @@ export function planLogging(
 	volumeUnit: VolumeUnit = DEFAULT_VOLUME_UNIT,
 	/** What you said is left in a source after pouring: **It's empty now**, or “How much is left now?”. */
 	after: ReadonlyMap<string, StockAfter> = new Map(),
+	/** A whole line's pour per serving as typed, by line: a range's starts at its midpoint. */
+	amounts: ReadonlyMap<number, string> = new Map(),
 ): LoggingPlan {
 	const pours: SelectedPour[] = [];
 	const errors: string[] = [];
@@ -65,11 +67,12 @@ export function planLogging(
 				skipped.push({ text: line.text, reason: `${source.note.name} isn’t tracked in mL` });
 				continue;
 			}
-			if (!Array.isArray(choice)) {
+			const typed = Array.isArray(choice) ? part.amount : amounts.get(line.id);
+			if (typed === undefined) {
 				pours.push({ path: source.note.path, ml: line.ml });
 				continue;
 			}
-			const amount = partAmount(part.amount, volumeUnit);
+			const amount = partAmount(typed, volumeUnit);
 			if (amount) pours.push({ path: source.note.path, ...amount });
 			else errors.push(`${source.note.name}: Enter an amount in mL or oz.`);
 		}

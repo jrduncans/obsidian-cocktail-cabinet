@@ -676,3 +676,22 @@ void test('a pour leaving a little, with nothing sealed, is nearly empty', () =>
 		5,
 	);
 });
+
+void test('a range is counted at its midpoint, and a typed pour replaces it', () => {
+	const lines = classify('- 1–2 oz [[First Gin]]\n- 3 dashes [[First Gin]]\n- Top with [[First Gin]]');
+	const [range] = lines.counted;
+	assert.equal(lines.counted.length, 1);
+	assert.equal(range!.ml, 1.5 * 29.5735295625);
+	assert.deepEqual(range!.range, { lowMl: 29.5735295625, highMl: 2 * 29.5735295625 });
+	assert.deepEqual(
+		lines.skipped.map((line) => line.reason),
+		['Too small to matter', 'No amount given'],
+	);
+	const selections = new Map([[range!.id, a.path]]);
+	const used = (amounts?: Map<number, string>) =>
+		planLogging(lines, [bottle(a, 100)], selections, 2, 'oz', new Map(), amounts).changes[0]!.consumedMl;
+	assert.equal(used(), 3 * 29.5735295625);
+	assert.equal(used(new Map([[range!.id, '30']])), 60);
+	const typo = planLogging(lines, [bottle(a, 100)], selections, 1, 'oz', new Map(), new Map([[range!.id, 'x']]));
+	assert.deepEqual(typo.errors, ['First Gin: Enter an amount in mL or oz.']);
+});

@@ -454,3 +454,12 @@ void test('rows show the sort value, not its name', () => {
 	assert.deepEqual(values('alcohol'), ['≥ 1.0 drink', 'No estimate']);
 	assert.equal(sortValue(made, 'alcohol', 'uk'), '≥ 1.7 units');
 });
+
+void test('a range needs only its low end; a top or dashes have no amount to check', () => {
+	assert.equal(only('1–2 oz [[Campari]]', [bottle(campari, 40, 1)]).state, 'have');
+	const short = only('1–2 oz [[Campari]]', [bottle(campari, 20, 0)]);
+	assert.equal(short.state, 'short');
+	assert.equal(Math.round(short.ml!), 30);
+	assert.equal(only('Top with [[Campari]]', [bottle(campari, 1, 1)]).ml, null);
+	assert.equal(only('3 dashes [[Campari]]', [bottle(campari, 1, 1)]).ml, null);
+});

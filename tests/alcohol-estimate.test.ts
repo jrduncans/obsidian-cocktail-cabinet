@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readLine } from '../src/core/line-reading';
 import {
 	DASH_ML,
 	DROP_ML,
@@ -364,4 +365,36 @@ void test('a qualified amount counts as the stated amount and leaves the estimat
 		settings: { ...DEFAULT_ESTIMATE_SETTINGS, volumeUnit: 'ml' },
 	});
 	close(metric.alcoholMl, 12);
+});
+
+void test('the estimate reads each line as the shared reader does', () => {
+	const lines = [
+		'1–2 oz [[Gin]]',
+		'2 dashes [[Bitters]]',
+		'Top with [[Soda]]',
+		'scant 1 oz [[Gin]]',
+		'Garnish: twist',
+	];
+	const estimate = estimateAlcohol({
+		lines,
+		method: 'Stir.',
+		link: () => ({ abv: 0.4, source: 'bottle', facts: [] }),
+	});
+	assert.deepEqual(
+		estimate.lines.map((line) => line.shape),
+		lines.map((line) => readLine(line).shape),
+	);
+	assert.equal(estimate.lines[0]!.ml, readLine(lines[0]!).ml);
+	assert.equal(estimate.lines[2]!.ml, DEFAULT_ESTIMATE_SETTINGS.topMl);
+});
+
+void test('a range gives its midpoint and both ends', () => {
+	assert.deepEqual(readLine('1–2 oz gin'), {
+		shape: 'range',
+		ml: 1.5 * 29.5735295625,
+		lowMl: 29.5735295625,
+		highMl: 2 * 29.5735295625,
+	});
+	assert.deepEqual(readLine('Top with 2 oz soda'), { shape: 'measured', ml: 2 * 29.5735295625 });
+	assert.deepEqual(readLine('Top with soda'), { shape: 'top', ml: null });
 });
