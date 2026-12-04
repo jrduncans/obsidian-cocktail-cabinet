@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-cocktail-cabinet",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"description": "Cocktail recipes and bottle inventory tools for your vault.",
 	"main": "main.js",
 	"type": "module",
