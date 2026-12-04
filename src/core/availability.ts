@@ -1,6 +1,6 @@
 import { fitsLine, lesserType } from './logging-lines';
 import type { StockSource } from './logging-stock';
-import { lineVolumeMl } from './recipe-amount';
+import { readLine } from './line-reading';
 import { pathIndex } from './relationships';
 import type { VolumeUnit } from './recipe-amount';
 import type { RestockThresholds } from './restock';
@@ -25,7 +25,7 @@ export interface LineAvailability {
 	/** Marked "Garnish:" or "to garnish": shown, but never lowers the recipe's status. */
 	garnish: boolean;
 	state: LineState;
-	/** The line's mL for one serving, or null when unmeasured. */
+	/** The mL one serving needs, a range's low end; null when unmeasured. */
 	ml: number | null;
 	/** Linked notes found in the cabinet. */
 	targets: string[];
@@ -123,7 +123,9 @@ function forTarget(target: CabinetNote, context: AvailabilityContext) {
 
 export function resolveLine(text: string, context: AvailabilityContext, at?: LineAvailability['at']): LineAvailability {
 	const { notes, sources, resolve, thresholds } = context;
-	const ml = lineVolumeMl(text, context.volumeUnit);
+	// A range needs only its low end to make the drink. Dashes and tops have no amount to check.
+	const reading = readLine(text, context.volumeUnit);
+	const ml = reading.shape === 'range' ? reading.lowMl : reading.shape === 'measured' ? reading.ml : null;
 	const targets = [
 		...new Set(
 			[...text.matchAll(/\[\[([^\]]+)\]\]/g)].flatMap((match) => {

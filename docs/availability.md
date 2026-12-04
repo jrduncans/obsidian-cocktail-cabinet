@@ -17,6 +17,7 @@ It replaces the `knowledge` vault's `cocktail-inventory-query` skill, which reim
 Logging asks which bottle to draw down for a measured pour. Availability asks whether you have something that fits every line, measured or not. So the resolver differs from logging in three ways:
 
 - **Unmeasured lines count.** Two dashes of Angostura, a sprig of mint, an egg white: logging skips them, but you can't make the drink without them.
+- **A range needs its low end.** Added 2026-12-03: a `1–2 oz` line is short only when the bottles hold less than 1 oz ([ranges, dashes, and top-ups](cabinet-design.md#ranges-dashes-and-top-ups)).
 - **Status-tracked stock counts.** Have and Low are in stock, as in the In stock Base (`hasStock`), not only positive mL (`isStocked`).
 - **No choices.** It reports what fits; it never selects a bottle.
 

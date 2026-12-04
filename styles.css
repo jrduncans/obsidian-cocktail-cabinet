@@ -426,6 +426,10 @@
 	padding-block: var(--size-4-1);
 	padding-inline-start: var(--size-4-6);
 }
+/* Log review: a range line's pour, beside its picker. */
+.cocktail-cabinet-log-amount {
+	width: 6em;
+}
 /* Log review: the recipe's Method and Description, rendered as in the note. */
 .cocktail-cabinet-log-text > :first-child {
 	margin-top: 0;

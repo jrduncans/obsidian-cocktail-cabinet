@@ -133,7 +133,7 @@ void test('linking unmeasured lines leaves them unsubtracted when logging', () =
 	assert.deepEqual(counted, []);
 	assert.deepEqual(
 		skipped.map((line) => line.reason),
-		['No mL or oz amount', 'No mL or oz amount', 'No mL or oz amount'],
+		['Too small to matter', 'No mL or oz amount', 'No mL or oz amount'],
 	);
 });
 

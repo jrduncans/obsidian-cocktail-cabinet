@@ -65,6 +65,8 @@ export class LoggingModal extends Modal {
 	private partSelects = new Map<number, HTMLSelectElement[]>();
 	/** Two-part splits whose amounts are linked, adding up to the line: **It ran out partway** starts linked. */
 	private linked = new Set<number>();
+	/** A range line's pour per serving as typed, starting at its midpoint. */
+	private amounts = new Map<number, string>();
 	private addDaily = true;
 	private date = localDate();
 	private dateRequest = 0;
@@ -189,6 +191,14 @@ export class LoggingModal extends Modal {
 				return path ? [[line.id, path]] : [];
 			}),
 		);
+		const unit = this.plugin.settings.volumeUnit;
+		this.amounts = new Map(
+			review.lines.counted.flatMap((line): [number, string][] => {
+				if (!line.range) return [];
+				const previous = oldText.get(line.id) === line.text ? this.amounts.get(line.id) : undefined;
+				return [[line.id, previous ?? volumeAmount(line.ml, unit)]];
+			}),
+		);
 		if (initial) this.after.clear();
 		for (const id of this.linked) if (!Array.isArray(this.selections.get(id))) this.linked.delete(id);
 		for (const path of this.after.keys())
@@ -249,7 +259,8 @@ export class LoggingModal extends Modal {
 			}
 			const choice = this.selections.get(line.id);
 			if (choice === SKIP_LINE) row.setDesc('Not taken from your stock.');
-			else if (!Array.isArray(choice))
+			else if (!Array.isArray(choice)) {
+				if (line.range) this.addRangeAmount(row, line);
 				row.addDropdown((dropdown) => {
 					this.addSourceOptions(dropdown, line, choice ?? null);
 					dropdown.setValue(choice ?? '');
@@ -272,6 +283,7 @@ export class LoggingModal extends Modal {
 						this.refreshPreview();
 					});
 				});
+			}
 			row.addExtraButton((button) => {
 				button
 					.setIcon('more-horizontal')
@@ -348,7 +360,7 @@ export class LoggingModal extends Modal {
 				choice === SKIP_LINE || Array.isArray(choice)
 					? null
 					: () => {
-							const [one, two] = splitAmounts(line.ml, this.plugin.settings.volumeUnit);
+							const [one, two] = splitAmounts(this.lineMl(line), this.plugin.settings.volumeUnit);
 							this.selections.set(line.id, [
 								{ path: choice ?? null, amount: one },
 								{ path: null, amount: two },
@@ -378,6 +390,34 @@ export class LoggingModal extends Modal {
 		if (after === undefined) this.after.delete(path);
 		else this.after.set(path, after);
 		this.refreshPreview();
+	}
+
+	/** A line's pour per serving: what's typed for a range, else what the recipe says. */
+	private lineMl(line: CountedLine): number {
+		const typed = this.amounts.get(line.id);
+		return (typed === undefined ? null : partAmount(typed, this.plugin.settings.volumeUnit)?.ml) ?? line.ml;
+	}
+
+	/**
+	 * A range line's pour per serving, before its picker: it starts at the midpoint (`1½ oz` for `1–2 oz`),
+	 * for you to change to what you pour.
+	 */
+	private addRangeAmount(row: Setting, line: CountedLine) {
+		row.setDesc('A range. Amount per serving:');
+		row.addText((input) => {
+			const amount = () => this.amounts.get(line.id) ?? '';
+			input.setPlaceholder('Amount').setValue(amount());
+			input.inputEl.addClass('cocktail-cabinet-log-amount');
+			input.inputEl.setAttribute('aria-label', `${ingredientLabel(line.text)}, amount per serving`);
+			input.onChange((value) => {
+				if (this.busy || this.terminal) {
+					input.setValue(amount());
+					return;
+				}
+				this.amounts.set(line.id, value);
+				this.refreshPreview();
+			});
+		});
 	}
 
 	private lineById(id: number): CountedLine | undefined {
@@ -439,7 +479,7 @@ export class LoggingModal extends Modal {
 		const rowsEl = group.createDiv({ cls: 'cocktail-cabinet-log-split-parts' });
 		const total = new Setting(el).setClass('cocktail-cabinet-log-part');
 		const showTotal = () => {
-			const { text, matches } = splitTotal(line.ml, parts, unit);
+			const { text, matches } = splitTotal(this.lineMl(line), parts, unit);
 			total.setDesc(`Per serving: ${text}.`);
 			total.descEl.toggleClass('cocktail-cabinet-error', !matches);
 		};
@@ -477,7 +517,7 @@ export class LoggingModal extends Modal {
 						return;
 					}
 					part.amount = value;
-					const follow = followingAmount(line.ml, parts, index, unit, this.linked.has(line.id));
+					const follow = followingAmount(this.lineMl(line), parts, index, unit, this.linked.has(line.id));
 					if (follow !== null) {
 						parts[1 - index]!.amount = follow;
 						inputs[1 - index]?.setValue(follow);
@@ -513,7 +553,7 @@ export class LoggingModal extends Modal {
 					if (linked) this.linked.delete(line.id);
 					else {
 						this.linked.add(line.id);
-						const amounts = relinkedAmounts(line.ml, parts, unit);
+						const amounts = relinkedAmounts(this.lineMl(line), parts, unit);
 						if (amounts) [parts[0]!.amount, parts[1]!.amount] = amounts;
 					}
 					this.render();
@@ -552,7 +592,7 @@ export class LoggingModal extends Modal {
 		this.after.set(path, 'empty');
 		this.selections.set(
 			line.id,
-			ranOutParts(path, line.ml, openNowMl(source), this.servings, this.plugin.settings.volumeUnit),
+			ranOutParts(path, this.lineMl(line), openNowMl(source), this.servings, this.plugin.settings.volumeUnit),
 		);
 		// You filled the jigger to the line, so the parts stay tied to it.
 		this.linked.add(line.id);
@@ -598,6 +638,7 @@ export class LoggingModal extends Modal {
 			this.servings,
 			this.plugin.settings.volumeUnit,
 			this.after,
+			this.amounts,
 		);
 		this.previewEl.empty();
 		const estimate = this.estimateLine();
@@ -676,6 +717,7 @@ export class LoggingModal extends Modal {
 			this.servings,
 			this.plugin.settings.volumeUnit,
 			this.after,
+			this.amounts,
 		);
 		if (plan.errors.length || plan.unselected || this.dateInvalid() || (this.addDaily && review.daily.error))
 			return;
@@ -730,7 +772,14 @@ export class LoggingModal extends Modal {
 				if (!choice || choice === SKIP_LINE || !review.lines.counted.some((counted) => counted.id === line))
 					return [text];
 				const link = (path: string) => `[[${path.replace(/\.md$/, '')}]]`;
-				if (!Array.isArray(choice)) return [text.replace(/\[\[[^\]]+\]\]/, link(choice))];
+				if (!Array.isArray(choice)) {
+					// A range counts as the amount you pour once you change it from the midpoint.
+					const counted = review.lines.counted.find((item) => item.id === line);
+					const ml = counted?.range ? this.lineMl(counted) : null;
+					if (counted && ml !== null && Math.abs(ml - counted.ml) > 1e-6)
+						return [`${volumeAmount(ml, unit)} ${link(choice)}`];
+					return [text.replace(/\[\[[^\]]+\]\]/, link(choice))];
+				}
 				// A split line counts each part by its amount, from its own bottle.
 				const parts = choice.flatMap((part) => {
 					const amount = partAmount(part.amount, unit);
