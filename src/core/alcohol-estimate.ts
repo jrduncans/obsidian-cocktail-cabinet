@@ -179,9 +179,8 @@ function dashCount(text: string): number | null {
 /** The volume a line pours, and its shape. */
 function lineVolume(line: string, settings: EstimateSettings): { shape: LineShape; ml: number | null } {
 	const { amount: written, text } = splitIngredient(line);
-	// "Scant 1 oz" and "1 heaping oz" count as 1 oz: close enough, where logging leaves them unmeasured.
 	const amount = statedAmount(written);
-	const measured = amount ? lineVolumeMl(`${amount} ${text}`, settings.volumeUnit) : null;
+	const measured = amount ? lineVolumeMl(line, settings.volumeUnit) : null;
 	if (measured !== null) return { shape: 'measured', ml: measured };
 	const dashes = amount.match(/^(.+?)\s*(dash(?:es)?|drops?)$/i);
 	if (dashes) {

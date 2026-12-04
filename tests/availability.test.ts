@@ -401,3 +401,9 @@ void test('pane sections: every status, filtered and sorted; tags most used firs
 	assert.deepEqual(recipeTags(entries), ['stirred', 'tiki']);
 	assert.equal(STATUS_LABELS['missing-one'], 'Missing one');
 });
+
+void test('a qualified amount is compared with stock as the stated amount', () => {
+	const stock = [bottle(plain, 40)];
+	assert.equal(only('1 heaping ounce [[Plain Bourbon]]', stock).state, only('1 oz [[Plain Bourbon]]', stock).state);
+	assert.equal(only('scant 2 oz [[Plain Bourbon]]', stock).state, 'short');
+});

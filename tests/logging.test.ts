@@ -72,6 +72,18 @@ void test('type, family, and category candidates follow explicit hierarchy witho
 	assert.deepEqual(classify('- 30 ml [[Gin]]').counted[0]?.candidates, [a.path, b.path, c.path]);
 	assert.deepEqual(classify('- 30 ml [[Spirit]]').counted[0]?.candidates, [a.path, b.path, c.path]);
 });
+void test('a qualified amount subtracts the stated amount', () => {
+	for (const [amount, oz] of [
+		['scant 1 3/4 ounces', 1.75],
+		['Heavy 1 1/4 ounces', 1.25],
+		['1 heaping ounce', 1],
+	] as const) {
+		const { counted, skipped } = classify(`- ${amount} [[First Gin]]`);
+		assert.deepEqual(skipped, [], amount);
+		assert.ok(Math.abs(counted[0]!.ml - oz * 29.5735295625) < 1e-9, amount);
+	}
+	assert.equal(classify('- scant 1 oz / 30 ml [[First Gin]]', undefined, 'ml').counted[0]?.ml, 30);
+});
 void test('a bottle link includes its own stock and same-type alternatives and preselects the named stocked bottle', () => {
 	const line = classify('- 30 ml [[First Gin]]').counted[0]!;
 	assert.deepEqual(line.candidates, [a.path, b.path]);

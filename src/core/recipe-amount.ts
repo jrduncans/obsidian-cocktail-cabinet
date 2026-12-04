@@ -33,7 +33,7 @@ export function plainFractions(text: string): string {
 		});
 }
 
-/** A word some sources put before a unit ("1 heaping ounce"); it makes the amount inexact. */
+/** A word some sources put before a unit ("1 heaping ounce"); the stated amount is what counts. */
 export const UNIT_QUALIFIER = '(?:heavy|scant|generous|short|healthy|full|heaping|rounded|bare|barely)\\s+';
 /** The same before the whole amount ("heavy ¾ oz", "a scant 1 oz"). */
 const QUALIFIER = `(?:a\\s+)?${UNIT_QUALIFIER}`;
@@ -70,8 +70,7 @@ const LEADING_QUALIFIER = new RegExp(`^${QUALIFIER}(?=${NUMBER})`, 'i');
 const EMBEDDED_QUALIFIER = new RegExp(`^(${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?\\s*)${UNIT_QUALIFIER}(?=${UNIT})`, 'i');
 
 /**
- * An amount without its qualifier: `scant 1 oz` and `1 heaping oz` both state `1 oz`. For estimates; logging
- * reads the amount as written, which a qualifier leaves unmeasured.
+ * An amount without its qualifier: `scant 1 oz` and `1 heaping oz` both state `1 oz`, and pour as it everywhere.
  */
 export function statedAmount(amount: string): string {
 	return amount.trim().replace(LEADING_QUALIFIER, '').replace(EMBEDDED_QUALIFIER, '$1');
@@ -104,14 +103,15 @@ export function lineVolumeMl(line: string, prefer: VolumeUnit = DEFAULT_VOLUME_U
 }
 
 /**
- * Interpret a precise volume (barspoons and teaspoons count as 1 US teaspoon, tablespoons as 3). For a
- * parenthetical pair of US fluid ounces and mL, `prefer` picks which stated amount wins, in either order.
+ * Interpret a single volume, qualified or not (barspoons and teaspoons count as 1 US teaspoon, tablespoons as 3).
+ * For a parenthetical pair of US fluid ounces and mL, `prefer` picks which stated amount wins, in either order.
  */
 export function recipeVolumeMl(amount: string, prefer: VolumeUnit = DEFAULT_VOLUME_UNIT): number | null {
+	const stated = statedAmount(amount);
 	// "¾ oz/22.5 ml" reads as "¾ oz (22.5 ml)".
-	const pair = amount.trim().match(TIGHT_PAIR);
+	const pair = stated.match(TIGHT_PAIR);
 	if (pair) return recipeVolumeMl(`${pair[1]} (${pair[2]!.slice(1).replace(/\.$/, '')})`, prefer);
-	const normalized = plainFractions(amount)
+	const normalized = plainFractions(stated)
 		.replace(/[¼½¾⅓⅔⅛⅜⅝⅞]/g, (character) => ` ${FRACTIONS[character]}`)
 		.trim();
 	const equivalent = normalized.match(/^([^()]+)\s*\(([^()]+)\)$/);

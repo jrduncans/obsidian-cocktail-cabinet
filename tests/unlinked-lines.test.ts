@@ -208,13 +208,13 @@ void test('amounts written with a spaced fraction, a qualifier, or a unit echo l
 		['1 barspoon / 1 tsp cane syrup', '1 barspoon', '/ 1 tsp', 'cane syrup', 4.92892159375],
 		['¾ oz · 22.5 ml lime', '¾ oz', '· 22.5 ml', 'lime', 0.75 * 29.5735295625],
 		['⅓–½ oz. / 10–15 ml. ginger syrup', '⅓–½ oz.', '/ 10–15 ml.', 'ginger syrup', null],
-		['Heavy 1 1/4 ounces lightly aged rum', 'Heavy 1 1/4 ounces', '', 'lightly aged rum', null],
-		['heavy 3/4 ounce Suze', 'heavy 3/4 ounce', '', 'Suze', null],
-		['scant 1 3/4 ounces balm-aged cachaça', 'scant 1 3/4 ounces', '', 'balm-aged cachaça', null],
-		['a generous 2 oz bourbon', 'a generous 2 oz', '', 'bourbon', null],
-		['1 heaping ounce blanco tequila', '1 heaping ounce', '', 'blanco tequila', null],
-		['1 1/2 scant ounces / 45 ml gin', '1 1/2 scant ounces', '/ 45 ml', 'gin', null],
-		['1 heaping ounce (30 ml) gin', '1 heaping ounce (30 ml)', '', 'gin', null],
+		['Heavy 1 1/4 ounces lightly aged rum', 'Heavy 1 1/4 ounces', '', 'lightly aged rum', 1.25 * 29.5735295625],
+		['heavy 3/4 ounce Suze', 'heavy 3/4 ounce', '', 'Suze', 0.75 * 29.5735295625],
+		['scant 1 3/4 ounces balm-aged cachaça', 'scant 1 3/4 ounces', '', 'balm-aged cachaça', 1.75 * 29.5735295625],
+		['a generous 2 oz bourbon', 'a generous 2 oz', '', 'bourbon', 2 * 29.5735295625],
+		['1 heaping ounce blanco tequila', '1 heaping ounce', '', 'blanco tequila', 29.5735295625],
+		['1 1/2 scant ounces / 45 ml gin', '1 1/2 scant ounces', '/ 45 ml', 'gin', 1.5 * 29.5735295625],
+		['1 heaping ounce (30 ml) gin', '1 heaping ounce (30 ml)', '', 'gin', 29.5735295625],
 	] as const) {
 		assert.deepEqual(ingredientParts(line), { amount, lead, wording }, line);
 		const volume = lineVolumeMl(line);
@@ -228,7 +228,7 @@ void test('amounts written with a spaced fraction, a qualifier, or a unit echo l
 	assert.deepEqual(ingredientParts('heavy cream'), { amount: '', lead: '', wording: 'heavy cream' });
 });
 
-void test('ranges and qualified pours are reviewed though logging can’t measure them', () => {
+void test('ranges, which logging can’t measure, and qualified pours are reviewed', () => {
 	const lines = unlinkedLines(
 		'### Ingredients\n- 1 ½ oz gin\n- ⅓–½ oz. / 10–15 ml. ginger syrup\n- 1–2 oz rum\n- scant 1 3/4 ounces cachaça\n- 1 heaping ounce mezcal\n- 1–2 dashes absinthe\n- 3 lemon wedges\n- heavy cream',
 	);
