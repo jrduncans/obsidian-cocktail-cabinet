@@ -1,4 +1,4 @@
-import { FIRST_LINE_WARNING, parseRecipeText } from './recipe-import';
+import { FIRST_LINE_WARNING, HEADING_NAME_WARNING, parseRecipeText } from './recipe-import';
 import type { RecipeImport } from './recipe-import';
 import { splitIngredient } from './recipe-amount';
 import { isDiffordsRecipe, readDiffords } from './site-diffords';
@@ -289,7 +289,9 @@ export function readRecipePage(
 			if (!fromText.method && structured.instructions.length) fromText.method = numbered(structured.instructions);
 		}
 		// A guess from the first line is worse than the page's own title.
-		const guessed = fromText.warnings.indexOf(FIRST_LINE_WARNING);
+		const guessed = fromText.warnings.findIndex(
+			(warning) => warning === FIRST_LINE_WARNING || warning === HEADING_NAME_WARNING,
+		);
 		if (guessed >= 0 || !fromText.name) {
 			fromText.name = pageTitle(doc) || fromText.name;
 			if (guessed >= 0) fromText.warnings.splice(guessed, 1);

@@ -1,5 +1,5 @@
 import type { CabinetNote } from './schema';
-import { splitIngredient } from './recipe-amount';
+import { NUMBER, splitIngredient } from './recipe-amount';
 import { rememberingNotes } from './written-as';
 
 export interface RecipeImport {
@@ -13,6 +13,9 @@ export interface RecipeImport {
 }
 
 export const FIRST_LINE_WARNING = 'The first line was taken as the recipe name. Check it.';
+
+/** The name came from the heading above the ingredients, not from a title. */
+export const HEADING_NAME_WARNING = 'The heading above the ingredients was taken as the recipe name. Check it.';
 
 type Section = 'ingredients' | 'method' | 'description' | 'tastingNotes' | 'extra';
 const SECTIONS: Record<string, Section> = {
@@ -43,6 +46,31 @@ function isNameLine(line: string): boolean {
 			text,
 		)
 	);
+}
+
+/** A recipe card's print link, on its own line or ending the recipe's name ("Autumn Leaves Print Me"). */
+const PRINT_LINE = /^\s*(?:print(?: me| this)?(?: recipe)?|recipe printed courtesy of \S+)\s*$/i;
+const PRINT_ENDING = /\s+\[?print (?:me|(?:this )?recipe)(?:\]\([^)]*\))?\s*$/i;
+
+const LIST_MARKER = /^(?:[-*+•]\s+|\d+[.)]\s+)/;
+/** An ingredient counted rather than measured: "1 large strip orange peel". */
+const COUNTED = new RegExp(`^${NUMBER}\\s+\\p{L}[^.!?]{0,60}$`, 'u');
+/** A footnote below the recipe, "*To make cinnamon tincture, …", its asterisk possibly escaped; not "*emphasis*". */
+const FOOTNOTE = /^\s*(?:\\\*|\*(?=[^\s*][^*]*$))/;
+
+/**
+ * Whether a heading at `index` sits right above a recipe's ingredients, as a recipe card's name does: only
+ * list items follow it (blank lines aside), and at least two of them are measured.
+ */
+function headsIngredients(lines: readonly string[], index: number): boolean {
+	let measured = 0;
+	for (const line of lines.slice(index + 1)) {
+		const text = line.trim();
+		if (!text) continue;
+		if (!/^[-*+•]\s+/.test(text)) break;
+		if (splitIngredient(text.replace(LIST_MARKER, '')).amount) measured++;
+	}
+	return measured >= 2;
 }
 
 /** An unmeasured line naming only glassware: "Pearl Diver Glass", "Cocktail Coupe". */
@@ -88,6 +116,7 @@ export function parseRecipeText(body: string, metadata: Record<string, unknown> 
 	let fenceSection: Section = 'extra';
 	for (const line of body.replace(/\r\n?/g, '\n').split('\n')) {
 		const marker = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+		if (!fence && PRINT_LINE.test(line)) continue;
 		if (fence) {
 			sections[fenceSection].push(line);
 			if (marker && marker[1]![0] === fence[0] && marker[1]!.length >= fence.length) fence = '';
@@ -120,7 +149,10 @@ export function parseRecipeText(body: string, metadata: Record<string, unknown> 
 		if (!result.name && !sawTitle && section === 'extra' && !heading && line.trim()) {
 			sawTitle = true;
 			if (isNameLine(line)) {
-				result.name = line.trim().replace(/^\*\*(.+)\*\*$/, '$1');
+				result.name = line
+					.trim()
+					.replace(/^\*\*(.+)\*\*$/, '$1')
+					.replace(PRINT_ENDING, '');
 				result.warnings.push(FIRST_LINE_WARNING);
 				continue;
 			}
@@ -139,23 +171,39 @@ export function parseRecipeText(body: string, metadata: Record<string, unknown> 
 			methodStarted = false,
 			unknownSection = false,
 			inCode = false;
-		sections.extra = sections.extra.filter((line) => {
+		const footnotes: string[] = [];
+		sections.extra = sections.extra.filter((line, index, lines) => {
 			if (/^\s{0,3}(?:`{3,}|~{3,})/.test(line)) {
 				inCode = !inCode;
 				return true;
 			}
 			if (inCode) return true;
-			if (/^\s*#/.test(line)) unknownSection = true;
+			if (/^\s*#/.test(line)) {
+				unknownSection = foundIngredient || !headsIngredients(lines, index);
+				if (!unknownSection) {
+					// A recipe card's own heading: the recipe's name, or the name again below the page's title.
+					const title = line
+						.replace(/^\s*#+\s*/, '')
+						.replace(/\s+#+\s*$/, '')
+						.replace(PRINT_ENDING, '');
+					if (!result.name) {
+						result.name = ingredientText(title);
+						result.warnings.push(HEADING_NAME_WARNING);
+						return false;
+					}
+					return normalize(title) !== normalize(result.name);
+				}
+			}
 			if (unknownSection) return true;
-			const text = line
-				.trim()
-				.replace(/\\$/, '')
-				.trimEnd()
-				.replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, '');
+			const text = line.trim().replace(/\\$/, '').trimEnd().replace(LIST_MARKER, '');
 			const method =
 				/^(?:stir|shake|add|combine|pour|strain|muddle|build|blend|fill|garnish|serve|top|rim|chill|dry[- ]shake|whisk|mix)\b/i.test(
 					text,
 				);
+			if (methodStarted && FOOTNOTE.test(line)) {
+				footnotes.push(line.trim());
+				return false;
+			}
 			if (methodStarted || (foundIngredient && method)) {
 				methodStarted = true;
 				sections.method.push(line.replace(/\\\s*$/, ''));
@@ -164,12 +212,16 @@ export function parseRecipeText(body: string, metadata: Record<string, unknown> 
 			const ingredient =
 				splitIngredient(text).amount ||
 				/^\s{0,3}[-*+]\s+\S/.test(line) ||
+				/^\s*•\s+\S/.test(line) ||
+				(foundIngredient && COUNTED.test(text)) ||
 				/^(?:a\s+)?(?:splash|pinch|dash)\b/i.test(text);
 			if (!ingredient) return true;
 			foundIngredient = true;
-			sections.ingredients.push(text);
+			// A footnote's mark comes escaped from a page: "cinnamon tincture\*".
+			sections.ingredients.push(text.replace(/\\(?=\*+$)/, ''));
 			return false;
 		});
+		sections.description.push(...footnotes);
 		if (sections.ingredients.length)
 			result.warnings.push('No Ingredients heading: review the detected ingredients and method.');
 	}

@@ -17,10 +17,29 @@ export const NUMBER =
 	'(?:\\d+\\s+\\d+\\s*[/⁄]\\s*\\d+|\\d+\\s*[/⁄]\\s*\\d+|(?:\\d+\\s*)?[¼½¾⅓⅔⅛⅜⅝⅞]|(?:\\d+(?:[.,]\\d+)?|[.,]\\d+))';
 const UNIT =
 	'(?:fl\\.?\\s*oz\\.?|oz\\.?|ounces?|ml|millilit(?:er|re)s?|cl|centilit(?:er|re)s?|dash(?:es)?|drops?|barspoons?|teaspoons?|tablespoons?|tsp\\.?|tbsp\\.?|parts?|sprigs?|leaf|leaves|slices?|wedges?|pieces?)';
+/**
+ * Amounts with the fraction slash made plain and run-on mixed numbers spaced: a page's "1" beside "3⁄4" copies
+ * as `13⁄4`, which no drink pours as thirteen quarters, so it reads `1 3/4`. Only where the last digit makes a
+ * proper fraction of a single-digit denominator: `11/16` and `3/2` stay as written.
+ */
+export function plainFractions(text: string): string {
+	return text
+		.replace(/⁄/g, '/')
+		.replace(/(\d+\s+)?(\d+)\s*\/\s*(\d+)/g, (written, whole: string | undefined, top: string, bottom: string) => {
+			const last = top.slice(-1);
+			const runOn =
+				!whole && top.length > 1 && bottom.length === 1 && last !== '0' && Number(last) < Number(bottom);
+			return runOn ? `${top.slice(0, -1)} ${last}/${bottom}` : written;
+		});
+}
+
 /** A word some sources put before an amount ("heavy ¾ oz", "a scant 1 oz"); it makes the amount inexact. */
 const QUALIFIER = '(?:a\\s+)?(?:heavy|scant|generous|short|healthy|full|heaping|rounded|bare|barely)\\s+';
+/** An echoed volume written against the amount's unit, as in "¾ oz/22.5 ml"; it's part of the amount. */
+const TIGHT_ECHO = `[/·]${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?\\s*(?:ml|cl|(?:fl\\.?\\s*)?oz|barspoons?|teaspoons?|tablespoons?|tsp|tbsp)\\.?`;
+const TIGHT_PAIR = new RegExp(`^([^()]*\\p{L}\\.?)(${TIGHT_ECHO})$`, 'iu');
 const PREFIX = new RegExp(
-	`^((?:${QUALIFIER})?${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?\\s*${UNIT}(?:\\s*\\([^)]*\\))?)\\s+(.+)$`,
+	`^((?:${QUALIFIER})?${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?\\s*${UNIT}(?:${TIGHT_ECHO})?(?:\\s*\\([^)]*\\))?)\\s+(.+)$`,
 	'i',
 );
 
@@ -76,8 +95,10 @@ export function lineVolumeMl(line: string, prefer: VolumeUnit = DEFAULT_VOLUME_U
  * parenthetical pair of US fluid ounces and mL, `prefer` picks which stated amount wins, in either order.
  */
 export function recipeVolumeMl(amount: string, prefer: VolumeUnit = DEFAULT_VOLUME_UNIT): number | null {
-	const normalized = amount
-		.replace(/⁄/g, '/')
+	// "¾ oz/22.5 ml" reads as "¾ oz (22.5 ml)".
+	const pair = amount.trim().match(TIGHT_PAIR);
+	if (pair) return recipeVolumeMl(`${pair[1]} (${pair[2]!.slice(1).replace(/\.$/, '')})`, prefer);
+	const normalized = plainFractions(amount)
 		.replace(/[¼½¾⅓⅔⅛⅜⅝⅞]/g, (character) => ` ${FRACTIONS[character]}`)
 		.trim();
 	const equivalent = normalized.match(/^([^()]+)\s*\(([^()]+)\)$/);
@@ -152,7 +173,7 @@ function fractionText(numerator: number, denominator: number): string | null {
 
 /** The quantity a written number stands for, as a fraction; null when it isn't one this rewrites. */
 function writtenQuantity(number: string): [number, number] | null {
-	const text = number.replace(/⁄/g, '/').trim();
+	const text = plainFractions(number).trim();
 	const character = text.match(/^(\d*)\s*([¼½¾⅓⅔⅛])$/);
 	if (character) {
 		const [top, bottom] = FRACTIONS[character[2]!]!.split('/').map(Number) as [number, number];
