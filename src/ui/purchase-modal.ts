@@ -2,8 +2,15 @@ import { FuzzySuggestModal, Notice, setIcon } from 'obsidian';
 import type { App } from 'obsidian';
 import type CocktailCabinetPlugin from '../main';
 import { localDate } from '../core/notes';
-import { planPurchase, purchaseDefaults, purchaseFields } from '../core/purchase';
-import type { PurchaseEntry } from '../core/purchase';
+import {
+	insteadGroups,
+	insteadType,
+	planPurchase,
+	purchaseDefaults,
+	purchaseFields,
+	purchaseGroups,
+} from '../core/purchase';
+import type { PurchaseEntry, PurchaseGroup } from '../core/purchase';
 import { PROP } from '../core/schema';
 import type { CabinetNote, Properties } from '../core/schema';
 import { AVAILABILITY } from '../core/stock';
@@ -20,8 +27,10 @@ interface Row {
 	item: CabinetNote;
 	onList: boolean;
 	bought: boolean;
-	/** What was bought: the item itself, or for a type, the bottle or other stock chosen. */
+	/** What was bought: the item itself, the bottle bought instead, or for a type, the bottle or other stock chosen. */
 	source?: CabinetNote;
+	/** A listed bottle showing its Bought instead picker. */
+	instead?: boolean;
 	before?: StockState;
 	entry?: PurchaseEntry;
 	/** Created here with Add stock, which recorded its stock already. */
@@ -90,14 +99,6 @@ export class PurchaseModal extends CabinetForm {
 		}
 	}
 
-	private sourcesFor(type: CabinetNote): CabinetNote[] {
-		return this.plugin.store
-			.notes()
-			.filter(
-				(note) => (note.kind === 'bottle' || note.kind === 'ingredient') && note.parents.includes(type.path),
-			);
-	}
-
 	private render() {
 		this.listEl.empty();
 		const listed = this.rows.filter((row) => row.onList);
@@ -123,7 +124,12 @@ export class PurchaseModal extends CabinetForm {
 		el.toggleClass('is-bought', row.bought);
 		const check = el.createEl('input', { type: 'checkbox', cls: 'cocktail-cabinet-purchase-check' });
 		check.checked = row.bought;
-		check.setAttr('aria-label', `Bought ${row.item.name}`);
+		check.setAttr(
+			'aria-label',
+			row.source && row.source.path !== row.item.path
+				? `Bought ${row.source.name} for ${row.item.name}`
+				: `Bought ${row.item.name}`,
+		);
 		check.addEventListener('change', () => {
 			row.bought = check.checked;
 			el.toggleClass('is-bought', row.bought);
@@ -135,8 +141,7 @@ export class PurchaseModal extends CabinetForm {
 		});
 		if (row.item.kind === 'type') this.typePicker(row, label);
 		else {
-			if (row.before)
-				label.createSpan({ cls: 'cocktail-cabinet-purchase-meta', text: describeStock(row.before) });
+			this.bottleLine(row, label);
 			label.addEventListener('click', () => check.click());
 		}
 		const fields = el.createDiv({ cls: 'cocktail-cabinet-purchase-fields' });
@@ -147,18 +152,70 @@ export class PurchaseModal extends CabinetForm {
 		this.fields(row, fields, el);
 	}
 
-	/** Under a type's name: which bottle or other stock of that type was bought. */
+	/** Under a type's name: which bottle or other stock of that type, or of a subtype, was bought. */
 	private typePicker(row: Row, label: HTMLElement) {
-		const select = label.createEl('select', { cls: 'dropdown cocktail-cabinet-purchase-which' });
-		select.createEl('option', { value: '', text: 'Which one?' });
-		const sources = [...this.sourcesFor(row.item)];
+		this.sourcePicker(row, label, purchaseGroups(this.plugin.store.notes(), row.item), (select) =>
+			select.createEl('option', { value: '', text: 'Which one?' }),
+		);
+	}
+
+	/** Under a listed bottle's name: its stock, or, after Bought instead, a picker for the one bought. */
+	private bottleLine(row: Row, label: HTMLElement) {
+		const notes = this.plugin.store.notes();
+		if (row.instead) {
+			const line = label.createDiv({ cls: 'cocktail-cabinet-purchase-instead' });
+			// Choosing here mustn't reach the label, which checks the row.
+			line.addEventListener('click', (event) => event.stopPropagation());
+			line.createSpan({ cls: 'cocktail-cabinet-purchase-meta', text: 'Bought instead:' });
+			const taken = new Set(
+				this.rows
+					.filter((other) => other !== row)
+					.flatMap((other) => [other.item.path, other.source?.path ?? '']),
+			);
+			const groups = insteadGroups(notes, row.item, taken);
+			const select = this.sourcePicker(row, line, groups, (target) =>
+				target.createEl('option', { value: row.item.path, text: `None, bought ${row.item.name}` }),
+			);
+			select.setAttr('aria-label', `Bought instead of ${row.item.name}`);
+			return;
+		}
+		const line = label.createDiv({ cls: 'cocktail-cabinet-purchase-meta' });
+		if (row.before) line.createSpan({ text: describeStock(row.before) });
+		if (!row.onList || row.created || !insteadType(notes, row.item)) return;
+		if (row.before) line.createSpan({ text: ' · ' });
+		const instead = line.createEl('a', { text: 'Bought instead…', href: '#' });
+		instead.setAttr('role', 'button');
+		instead.setAttr('aria-label', `Bought instead of ${row.item.name}`);
+		instead.addEventListener('click', (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			row.instead = true;
+			this.renderRow(row);
+			row.el?.querySelector('select')?.focus();
+		});
+	}
+
+	/** A dropdown of what was bought for a row, ending with New stock. */
+	private sourcePicker(
+		row: Row,
+		container: HTMLElement,
+		groups: PurchaseGroup[],
+		first: (select: HTMLSelectElement) => void,
+	): HTMLSelectElement {
+		const select = container.createEl('select', { cls: 'dropdown cocktail-cabinet-purchase-which' });
+		first(select);
+		for (const { label, sources } of groups) {
+			const parent = label ? select.createEl('optgroup', { attr: { label } }) : select;
+			for (const source of sources) parent.createEl('option', { value: source.path, text: source.name });
+		}
 		// A note just created here may not be indexed under the type yet: list it, chosen, either way.
-		if (row.source && !sources.some((source) => source.path === row.source!.path)) sources.push(row.source);
-		for (const source of sources) select.createEl('option', { value: source.path, text: source.name });
+		const chosen = row.source;
+		if (chosen && ![...select.options].some((option) => option.value === chosen.path))
+			select.createEl('option', { value: chosen.path, text: chosen.name });
 		select.createEl('option', { value: NEW_STOCK, text: 'New stock…' });
-		select.value = row.source?.path ?? '';
+		select.value = chosen?.path ?? '';
 		select.addEventListener('change', () => {
-			row.bought = true;
+			// Closing the form without adding anything leaves the row as it was.
 			if (select.value === NEW_STOCK) {
 				this.addNew(row);
 				return;
@@ -169,11 +226,15 @@ export class PurchaseModal extends CabinetForm {
 				this.renderRow(row);
 				return;
 			}
+			// Back to the listed bottle: the plain row, checked or not as it was.
+			if (source.path === row.item.path) row.instead = false;
+			else row.bought = true;
 			void this.run(async () => {
 				await this.useSource(row, source);
 				this.renderRow(row);
 			});
 		});
+		return select;
 	}
 
 	private fields(row: Row, fields: HTMLElement, el: HTMLElement) {
@@ -272,12 +333,14 @@ export class PurchaseModal extends CabinetForm {
 		}).open();
 	}
 
-	/** Add a bottle or other stock; for a type row, one of that type. */
-	private addNew(forType?: Row) {
+	/** Add a bottle or other stock; for a listed row, one of that type or the listed bottle's type. */
+	private addNew(forRow?: Row) {
+		const type =
+			forRow?.item.kind === 'bottle' ? insteadType(this.plugin.store.notes(), forRow.item) : forRow?.item;
 		new StockModal(this.plugin, {
-			types: forType ? [forType.item] : [],
+			types: type ? [type] : [],
 			created: (note) => {
-				const row = forType ?? { item: note, onList: false, bought: true };
+				const row = forRow ?? { item: note, onList: false, bought: true };
 				Object.assign(row, {
 					source: note,
 					created: true,
@@ -286,23 +349,26 @@ export class PurchaseModal extends CabinetForm {
 					entry: undefined,
 					problem: undefined,
 				});
-				if (forType) this.renderRow(row);
+				if (forRow) this.renderRow(row);
 				else {
 					this.rows.push(row);
 					this.render();
 				}
 			},
 		}).open();
-		if (forType) this.renderRow(forType);
+		if (forRow) this.renderRow(forRow);
 	}
 
 	private async save() {
 		const bought = this.rows.filter((row) => row.bought);
 		if (!bought.length) throw new Error('Check at least one thing you bought.');
 		// Check every row before writing anything.
+		const sources = new Set<string>();
 		const plans = bought.map((row): { row: Row; before: StockState | null; updates: Properties } => {
-			const name = row.item.name;
+			const name = row.source?.name ?? row.item.name;
 			if (!row.source) throw new Error(`${name}: choose which one you bought.`);
+			if (sources.has(row.source.path)) throw new Error(`${name} is checked on two lines. Combine them on one.`);
+			sources.add(row.source.path);
 			if (row.created) return { row, before: null, updates: {} };
 			if (row.problem || !row.before || !row.entry)
 				throw new Error(`${name}: ${row.problem ?? 'its stock couldn’t be read.'}`);
@@ -316,25 +382,36 @@ export class PurchaseModal extends CabinetForm {
 		});
 		const date = localDate();
 		const saved: string[] = [],
-			failed: string[] = [];
+			failed: string[] = [],
+			stillListed: string[] = [];
 		for (const { row, before, updates } of plans) {
 			const source = row.source;
 			if (!source) continue;
 			try {
 				await this.stocks.recordPurchase(source, before, updates, date);
-				if (row.item.kind === 'type')
-					await this.stocks.recordPurchase(row.item, null, { [PROP.shoppingList]: false }, date);
 				saved.push(source.name);
 			} catch (error) {
 				failed.push(
 					`${source.name} (${error instanceof Error ? error.message.replace(/\.$/, '') : 'not saved'})`,
 				);
+				continue;
+			}
+			// What was listed, when something else was bought for it: a type, or another bottle.
+			if (source.path === row.item.path) continue;
+			try {
+				await this.stocks.unlist(row.item);
+			} catch {
+				stillListed.push(row.item.name);
 			}
 		}
 		this.close();
 		const done = saved.length ? `Recorded ${saved.length === 1 ? saved[0] : `${saved.length} purchases`}.` : '';
 		new Notice(
-			[done, failed.length ? `Not saved: ${failed.join(', ')}. Check them and record again.` : '']
+			[
+				done,
+				failed.length ? `Not saved: ${failed.join(', ')}. Check them and record again.` : '',
+				stillListed.length ? `Still on the shopping list: ${stillListed.join(', ')}.` : '',
+			]
 				.filter(Boolean)
 				.join(' '),
 		);

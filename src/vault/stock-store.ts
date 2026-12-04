@@ -52,7 +52,7 @@ export class StockStore {
 	/**
 	 * Record a purchase: `updates` from `planPurchase` plus today as `cc-last-purchased`. With
 	 * `before`, refuses (changing nothing) if the stock changed since the form read it. Without,
-	 * only the date and shopping flag are written: a new note, or an ingredient type bought for.
+	 * only `updates` and the date are written, for a new note.
 	 */
 	async recordPurchase(
 		note: CabinetNote,
@@ -66,7 +66,14 @@ export class StockStore {
 				throw new Error('its stock changed after the form opened');
 			}
 			Object.assign(properties, updates);
-			if (note.kind !== 'type') Object.assign(properties, dateUpdate(properties, PROP.lastPurchased, date));
+			Object.assign(properties, dateUpdate(properties, PROP.lastPurchased, date));
+		});
+	}
+
+	/** Take a note off the shopping list, changing nothing else: something else was bought for it. */
+	async unlist(note: CabinetNote): Promise<void> {
+		await this.app.fileManager.processFrontMatter(this.file(note), (properties: Record<string, unknown>) => {
+			properties[PROP.shoppingList] = false;
 		});
 	}
 }

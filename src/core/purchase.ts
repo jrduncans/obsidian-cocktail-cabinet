@@ -1,6 +1,7 @@
 import { formatMl } from './logging-stock';
+import { parentType, pathIndex } from './relationships';
 import { optionalNumber, PROP } from './schema';
-import type { Properties } from './schema';
+import type { CabinetNote, Properties } from './schema';
 import type { StockState } from './stock-edit';
 
 /** What the user entered for one purchase, as typed. */
@@ -67,4 +68,60 @@ export function planPurchase(before: StockState, entry: PurchaseEntry): Properti
 	if (price !== null && price !== before.price) updates[PROP.lastPurchasePrice] = price;
 	if (before.shoppingList) updates[PROP.shoppingList] = false;
 	return updates;
+}
+
+/** Sources offered together: a type's own (no label), or one subtype's under its name. */
+export interface PurchaseGroup {
+	label: string;
+	sources: CabinetNote[];
+}
+
+/** What can be bought for a type: its own bottles and other stock, then each subtype's, all by name. */
+export function purchaseGroups(notes: readonly CabinetNote[], type: CabinetNote): PurchaseGroup[] {
+	const byPath = pathIndex(notes);
+	const byName = (left: CabinetNote, right: CabinetNote) => left.name.localeCompare(right.name);
+	const subtypes = notes.filter((note) => parentType(byPath, note)?.path === type.path).sort(byName);
+	const seen = new Set<string>();
+	return [type, ...subtypes].flatMap((under) => {
+		const sources = notes
+			.filter(
+				(note) =>
+					(note.kind === 'bottle' || note.kind === 'ingredient') &&
+					note.parents.includes(under.path) &&
+					!seen.has(note.path),
+			)
+			.sort(byName);
+		for (const source of sources) seen.add(source.path);
+		return sources.length ? [{ label: under === type ? '' : under.name, sources }] : [];
+	});
+}
+
+/**
+ * The type whose bottles could be bought instead of a listed bottle. None for other stock, or for a
+ * catch-all's bottles, which don't stand in for each other.
+ */
+export function insteadType(notes: readonly CabinetNote[], listed: CabinetNote): CabinetNote | undefined {
+	if (listed.kind !== 'bottle') return undefined;
+	const byPath = pathIndex(notes);
+	return listed.parents
+		.map((path) => byPath.get(path))
+		.find((note) => note?.kind === 'type' && note.catchAll !== true);
+}
+
+/** Bottles that could be bought instead of a listed one, leaving out any with a line of their own (`taken`). */
+export function insteadGroups(
+	notes: readonly CabinetNote[],
+	listed: CabinetNote,
+	taken: ReadonlySet<string>,
+): PurchaseGroup[] {
+	const type = insteadType(notes, listed);
+	if (!type) return [];
+	return purchaseGroups(notes, type)
+		.map(({ label, sources }) => ({
+			label,
+			sources: sources.filter(
+				(source) => source.kind === 'bottle' && source.path !== listed.path && !taken.has(source.path),
+			),
+		}))
+		.filter((group) => group.sources.length);
 }
