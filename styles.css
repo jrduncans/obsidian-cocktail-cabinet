@@ -316,6 +316,16 @@
 	margin-top: var(--size-4-1);
 	max-width: 100%;
 }
+.cocktail-cabinet-purchase-instead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--size-4-2);
+	margin-top: var(--size-4-1);
+}
+.cocktail-cabinet-purchase-instead .cocktail-cabinet-purchase-which {
+	margin-top: 0;
+}
 .cocktail-cabinet-purchase-row:not(.is-bought) .cocktail-cabinet-purchase-fields {
 	opacity: 0.45;
 }

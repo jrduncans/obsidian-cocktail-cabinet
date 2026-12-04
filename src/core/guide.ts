@@ -216,7 +216,7 @@ ${wikiLink(shoppingNotePath(root), SHOPPING_NOTE)} lists everything marked **Add
 
 ## After shopping
 
-**Record purchases** (the cart in the shopping list's header) records what you bought: sealed bottles added, amounts added, availability set to Have, prices and bottle sizes updated. For a type, pick which bottle, or add a new one. **Add something else…** covers anything that wasn't on the list. Bought items leave the list, and each records **Last purchased**.
+**Record purchases** (the cart in the shopping list's header) records what you bought: sealed bottles added, amounts added, availability set to Have, prices and bottle sizes updated. For a type, pick which bottle (its subtypes’ bottles count too), or add a new one. If you bought a different bottle than the one listed, select **Bought instead…** under its name; the listed bottle leaves the list too. **Add something else…** covers anything that wasn't on the list. Bought items leave the list, and each records **Last purchased**.
 `,
 
 	'Hierarchy and Substitutes': ({ view }) => `

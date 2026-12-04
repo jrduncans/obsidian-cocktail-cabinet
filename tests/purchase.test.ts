@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planPurchase, purchaseDefaults, purchaseFields } from '../src/core/purchase';
+import {
+	insteadGroups,
+	insteadType,
+	planPurchase,
+	purchaseDefaults,
+	purchaseFields,
+	purchaseGroups,
+} from '../src/core/purchase';
 import { readStockState } from '../src/core/stock-edit';
 import { PROP } from '../src/core/schema';
+import type { CabinetNote, NoteKind } from '../src/core/schema';
 import { StockStore } from '../src/vault/stock-store';
 import { TFile } from './obsidian-stub';
 import type { App } from 'obsidian';
@@ -98,7 +106,7 @@ void test('recording a purchase re-checks stock and never moves the purchase dat
 	// Stock that changed since the form read it stops the write.
 	await assert.rejects(store.recordPurchase(note, before, { [PROP.unopened]: 9 }, '2026-11-06'), /changed/);
 	assert.equal(properties[PROP.unopened], 2);
-	// A type bought for only leaves the shopping list.
+	// What was bought for, a type or another bottle, only leaves the shopping list.
 	const typeProperties: Record<string, unknown> = { [PROP.shoppingList]: true };
 	const typeApp = {
 		...app,
@@ -108,11 +116,59 @@ void test('recording a purchase re-checks stock and never moves the purchase dat
 			},
 		},
 	} as unknown as App;
-	await new StockStore(typeApp).recordPurchase(
-		{ path: 'Cocktails/Types/Gin.md', name: 'Gin', kind: 'type', parents: [] },
-		null,
-		{ [PROP.shoppingList]: false },
-		'2026-11-06',
-	);
+	await new StockStore(typeApp).unlist({ path: 'Cocktails/Types/Gin.md', name: 'Gin', kind: 'type', parents: [] });
 	assert.deepEqual(typeProperties, { [PROP.shoppingList]: false });
+});
+
+const note = (path: string, kind: NoteKind, parents: string[] = [], catchAll = false): CabinetNote => ({
+	path,
+	name: path,
+	kind,
+	parents,
+	...(catchAll ? { catchAll } : {}),
+});
+const cabinet = [
+	note('Whiskey', 'family'),
+	note('Bourbon', 'type', ['Whiskey']),
+	note('Bonded Bourbon', 'type', ['Bourbon']),
+	note('Rye', 'type', ['Whiskey']),
+	note('Amaro', 'type', [], true),
+	note('Wheated', 'bottle', ['Bourbon']),
+	note('Classic', 'bottle', ['Bourbon']),
+	note('Infused', 'ingredient', ['Bourbon', 'Bonded Bourbon']),
+	note('Bonded B', 'bottle', ['Bonded Bourbon']),
+	note('Bonded A', 'bottle', ['Bonded Bourbon']),
+	note('Spicy', 'bottle', ['Rye']),
+	note('Averna', 'bottle', ['Amaro']),
+	note('Meletti', 'bottle', ['Amaro']),
+];
+const find = (path: string) => cabinet.find((item) => item.path === path)!;
+const names = (groups: { label: string; sources: CabinetNote[] }[]) =>
+	groups.map(({ label, sources }) => [label, sources.map((source) => source.path)]);
+
+void test('a type offers its own stock, then each subtype’s; a subtype offers only its own', () => {
+	assert.deepEqual(names(purchaseGroups(cabinet, find('Bourbon'))), [
+		['', ['Classic', 'Infused', 'Wheated']],
+		['Bonded Bourbon', ['Bonded A', 'Bonded B']],
+	]);
+	assert.deepEqual(names(purchaseGroups(cabinet, find('Bonded Bourbon'))), [
+		['', ['Bonded A', 'Bonded B', 'Infused']],
+	]);
+});
+
+void test('bought instead: bottles that can stand in for the listed one, without those on other lines', () => {
+	assert.deepEqual(names(insteadGroups(cabinet, find('Classic'), new Set(['Bonded B']))), [
+		['', ['Wheated']],
+		['Bonded Bourbon', ['Bonded A']],
+	]);
+	assert.deepEqual(names(insteadGroups(cabinet, find('Bonded A'), new Set())), [['', ['Bonded B']]]);
+	// Nothing else yet, but a new bottle of the type can still be added.
+	assert.deepEqual(insteadGroups(cabinet, find('Spicy'), new Set()), []);
+	assert.equal(insteadType(cabinet, find('Spicy'))?.path, 'Rye');
+});
+
+void test('bought instead: not for a catch-all’s bottles or other stock', () => {
+	assert.equal(insteadType(cabinet, find('Averna')), undefined);
+	assert.deepEqual(insteadGroups(cabinet, find('Averna'), new Set()), []);
+	assert.equal(insteadType(cabinet, find('Infused')), undefined);
 });
