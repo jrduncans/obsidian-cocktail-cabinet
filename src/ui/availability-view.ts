@@ -4,6 +4,8 @@ import type { WorkspaceLeaf } from 'obsidian';
 import { lineStatus, recipeSections, recipeTags, STATUS_LABELS } from '../core/availability-lists';
 import type { RecipeEntry } from '../core/availability-lists';
 import type { RecipeStatus } from '../core/availability';
+import { RECIPE_SORTS, sortRecipes, sortValue } from '../core/recipe-sort';
+import type { RecipeSort } from '../core/recipe-sort';
 import { RATING_MAX } from '../core/schema';
 import type { CabinetNote } from '../core/schema';
 import type CocktailCabinetPlugin from '../main';
@@ -74,8 +76,10 @@ export abstract class AvailabilityBase extends ItemView {
 /** What can I make? Recipes by availability, with filters, in a main-area tab. */
 export class AvailabilityView extends AvailabilityBase {
 	private uses?: string;
-	private minRating = 0;
+	/** '' for any, 'unrated', or the lowest rating shown. */
+	private rating = '';
 	private tag = '';
+	private sort: RecipeSort = 'rating';
 	private openSections = new Set<RecipeStatus>(OPEN_BY_DEFAULT);
 
 	getViewType() {
@@ -111,11 +115,12 @@ export class AvailabilityView extends AvailabilityBase {
 				.setTooltip('Show every recipe')
 				.onClick(() => this.setUses(undefined));
 		const rating = new DropdownComponent(toolbarItem(bar, 'Rating'));
-		rating.addOption('0', 'Any');
+		rating.addOption('', 'Any');
+		rating.addOption('unrated', 'Unrated');
 		for (let stars = 1; stars <= RATING_MAX; stars++)
 			rating.addOption(String(stars), stars === RATING_MAX ? '★'.repeat(stars) : `${'★'.repeat(stars)} or more`);
-		rating.setValue(String(this.minRating)).onChange((value) => {
-			this.minRating = Number(value);
+		rating.setValue(this.rating).onChange((value) => {
+			this.rating = value;
 			this.render();
 		});
 		const tags = recipeTags(data.recipes);
@@ -128,11 +133,24 @@ export class AvailabilityView extends AvailabilityBase {
 				this.render();
 			});
 		}
-		const sections = recipeSections(data.recipes, data.notes, {
-			...(this.uses ? { uses: this.uses } : {}),
-			...(this.minRating ? { minRating: this.minRating } : {}),
-			...(this.tag ? { tag: this.tag } : {}),
-		});
+		const sort = new DropdownComponent(toolbarItem(bar, 'Sort'));
+		sort.addOptions(RECIPE_SORTS)
+			.setValue(this.sort)
+			.onChange((value) => {
+				this.sort = value as RecipeSort;
+				this.render();
+			});
+		const sections = recipeSections(
+			data.recipes,
+			data.notes,
+			{
+				...(this.uses ? { uses: this.uses } : {}),
+				...(this.rating === 'unrated' ? { unrated: true } : {}),
+				...(Number(this.rating) ? { minRating: Number(this.rating) } : {}),
+				...(this.tag ? { tag: this.tag } : {}),
+			},
+			(recipes) => sortRecipes(recipes, this.sort),
+		);
 		for (const { status, recipes } of sections) {
 			const details = el.createEl('details', { cls: 'cocktail-cabinet-pane-section' });
 			details.open = this.openSections.has(status) && recipes.length > 0;
@@ -158,6 +176,8 @@ export class AvailabilityView extends AvailabilityBase {
 		const head = item.createDiv({ cls: 'cocktail-cabinet-pane-row' });
 		this.noteLink(head, recipe.path, recipe.name);
 		if (recipe.rating) head.createSpan({ cls: 'cocktail-cabinet-pane-stars', text: '★'.repeat(recipe.rating) });
+		const value = sortValue(recipe, this.sort, this.plugin.settings.drinkUnit);
+		if (value) head.createSpan({ cls: 'cocktail-cabinet-pane-value', text: value });
 		// Unlinked garnishes are common and harmless; the recipe's own check still lists them.
 		const caveats = recipe.availability.lines.filter(
 			(line) => line.state !== 'have' && !(line.garnish && line.state === 'unlinked'),

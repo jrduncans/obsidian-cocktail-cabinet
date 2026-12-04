@@ -46,7 +46,25 @@ A recipe takes its worst line, leaving out marked garnishes, in this order (best
 4. **Missing one**: exactly one line Short, Missing, or Not linked.
 5. **Missing more**: two or more.
 
-Within a status, recipes sort by rating (highest first, unrated last), then by least recently made, so a favorite you haven't had in a while comes first. Low lines and garnishes ([decision 2](#decisions)) show as caveats on each row, for example "Low: Campari · Unknown: Mint".
+By default, recipes within a status sort by rating (highest first, unrated last), then by least recently made, so a favorite you haven't had in a while comes first. Low lines and garnishes ([decision 2](#decisions)) show as caveats on each row, for example "Low: Campari · Unknown: Mint".
+
+### Sorting
+
+Built 2026-12-03. **Sort** in **What can I make?** orders recipes within each status; the statuses stay, since they answer whether you can make it. It lasts while the tab is open, like the filters, and the CLI keeps the default order.
+
+| Sort                | Order within a status                         | Row value                                   |
+| ------------------- | --------------------------------------------- | ------------------------------------------- |
+| Highest rated       | The default, above                            | None (stars)                                |
+| Least recently made | Never made, then oldest first                 | `2026-03-02` or `Never`                     |
+| Recently added      | Newest `created` first, undated last          | `2026-11-20`                                |
+| Lower alcohol       | Least per serving first; partial or none last | `1.2 drinks`, `≥ 0.5 drinks`, `No estimate` |
+
+Ties go by rating, then name. Rating also gained **Unrated**.
+
+- **One direction each.** Order controls, or both directions in the list, weren't worth it: the other direction is rarely wanted.
+- **Never made first.** "Never made or made a long time ago" is one wish. Never made last, a separate Never made first sort, a Made filter, and an **Add filter…** menu were considered and dropped; a minimum rating or **Unrated** narrows the list instead.
+- **Incomplete estimates last.** A partial estimate is a lower bound. In `knowledge`, surveyed 2026-12-03 before qualified amounts counted, 29 of 531 recipes were partial; the few missing a main ingredient would have come first. Hiding them, as the Recipes Base's Lower alcohol view does, would change which recipes are listed.
+- **Bare values.** **Sort** already says what the value is, so rows don't repeat it.
 
 ## What to buy
 
