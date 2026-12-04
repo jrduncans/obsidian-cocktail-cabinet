@@ -1,4 +1,4 @@
-import { NUMBER, plainFractions, splitSavedLine } from './recipe-amount';
+import { NUMBER, plainFractions, splitSavedLine, UNIT_QUALIFIER } from './recipe-amount';
 import type { VolumeUnit } from './recipe-amount';
 
 /**
@@ -118,7 +118,7 @@ const PLURALS: Record<string, string> = {
 /** `1 dash` doubled reads `2 dashes`: a singular unit after a number above one takes its plural. */
 function pluralUnits(amount: string): string {
 	return amount.replace(
-		new RegExp(`(${NUMBER})(\\s*)([a-z]+)\\b`, 'gi'),
+		new RegExp(`(${NUMBER})(\\s*(?:${UNIT_QUALIFIER})?)([a-z]+)\\b`, 'gi'),
 		(match, number: string, space: string, unit: string) => {
 			const plural = PLURALS[unit.toLowerCase()];
 			if (!plural || (writtenNumber(number) ?? 0) <= 1) return match;

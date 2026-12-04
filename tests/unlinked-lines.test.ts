@@ -212,6 +212,9 @@ void test('amounts written with a spaced fraction, a qualifier, or a unit echo l
 		['heavy 3/4 ounce Suze', 'heavy 3/4 ounce', '', 'Suze', null],
 		['scant 1 3/4 ounces balm-aged cachaça', 'scant 1 3/4 ounces', '', 'balm-aged cachaça', null],
 		['a generous 2 oz bourbon', 'a generous 2 oz', '', 'bourbon', null],
+		['1 heaping ounce blanco tequila', '1 heaping ounce', '', 'blanco tequila', null],
+		['1 1/2 scant ounces / 45 ml gin', '1 1/2 scant ounces', '/ 45 ml', 'gin', null],
+		['1 heaping ounce (30 ml) gin', '1 heaping ounce (30 ml)', '', 'gin', null],
 	] as const) {
 		assert.deepEqual(ingredientParts(line), { amount, lead, wording }, line);
 		const volume = lineVolumeMl(line);
@@ -220,16 +223,24 @@ void test('amounts written with a spaced fraction, a qualifier, or a unit echo l
 	}
 	// A word that merely starts like a qualifier, or a qualifier with no amount after it, stays in the wording.
 	assert.deepEqual(ingredientParts('light rum'), { amount: '', lead: '', wording: 'light rum' });
+	assert.deepEqual(ingredientParts('1 heavy cream'), { amount: '', lead: '', wording: '1 heavy cream' });
+	assert.deepEqual(ingredientParts('2 oz heavy cream'), { amount: '2 oz', lead: '', wording: 'heavy cream' });
 	assert.deepEqual(ingredientParts('heavy cream'), { amount: '', lead: '', wording: 'heavy cream' });
 });
 
 void test('ranges and qualified pours are reviewed though logging can’t measure them', () => {
 	const lines = unlinkedLines(
-		'### Ingredients\n- 1 ½ oz gin\n- ⅓–½ oz. / 10–15 ml. ginger syrup\n- 1–2 oz rum\n- scant 1 3/4 ounces cachaça\n- 1–2 dashes absinthe\n- 3 lemon wedges\n- heavy cream',
+		'### Ingredients\n- 1 ½ oz gin\n- ⅓–½ oz. / 10–15 ml. ginger syrup\n- 1–2 oz rum\n- scant 1 3/4 ounces cachaça\n- 1 heaping ounce mezcal\n- 1–2 dashes absinthe\n- 3 lemon wedges\n- heavy cream',
 	);
 	assert.deepEqual(
 		lines.map((line) => line.text),
-		['1 ½ oz gin', '⅓–½ oz. / 10–15 ml. ginger syrup', '1–2 oz rum', 'scant 1 3/4 ounces cachaça'],
+		[
+			'1 ½ oz gin',
+			'⅓–½ oz. / 10–15 ml. ginger syrup',
+			'1–2 oz rum',
+			'scant 1 3/4 ounces cachaça',
+			'1 heaping ounce mezcal',
+		],
 	);
 });
 

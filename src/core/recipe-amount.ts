@@ -33,13 +33,15 @@ export function plainFractions(text: string): string {
 		});
 }
 
-/** A word some sources put before an amount ("heavy ¾ oz", "a scant 1 oz"); it makes the amount inexact. */
-const QUALIFIER = '(?:a\\s+)?(?:heavy|scant|generous|short|healthy|full|heaping|rounded|bare|barely)\\s+';
+/** A word some sources put before a unit ("1 heaping ounce"); it makes the amount inexact. */
+export const UNIT_QUALIFIER = '(?:heavy|scant|generous|short|healthy|full|heaping|rounded|bare|barely)\\s+';
+/** The same before the whole amount ("heavy ¾ oz", "a scant 1 oz"). */
+const QUALIFIER = `(?:a\\s+)?${UNIT_QUALIFIER}`;
 /** An echoed volume written against the amount's unit, as in "¾ oz/22.5 ml"; it's part of the amount. */
 const TIGHT_ECHO = `[/·]${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?\\s*(?:ml|cl|(?:fl\\.?\\s*)?oz|barspoons?|teaspoons?|tablespoons?|tsp|tbsp)\\.?`;
 const TIGHT_PAIR = new RegExp(`^([^()]*\\p{L}\\.?)(${TIGHT_ECHO})$`, 'iu');
 const PREFIX = new RegExp(
-	`^((?:${QUALIFIER})?${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?\\s*${UNIT}(?:${TIGHT_ECHO})?(?:\\s*\\([^)]*\\))?)\\s+(.+)$`,
+	`^((?:${QUALIFIER})?${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?\\s*(?:${UNIT_QUALIFIER})?${UNIT}(?:${TIGHT_ECHO})?(?:\\s*\\([^)]*\\))?)\\s+(.+)$`,
 	'i',
 );
 
@@ -62,6 +64,17 @@ export function splitEcho(text: string): { lead: string; wording: string } {
 export function splitIngredient(line: string): { amount: string; text: string } {
 	const match = line.trim().match(PREFIX) ?? line.trim().match(/^(pinch of)\s+(.+)$/i);
 	return match ? { amount: match[1]!, text: match[2]! } : { amount: '', text: line.trim() };
+}
+
+const LEADING_QUALIFIER = new RegExp(`^${QUALIFIER}(?=${NUMBER})`, 'i');
+const EMBEDDED_QUALIFIER = new RegExp(`^(${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?\\s*)${UNIT_QUALIFIER}(?=${UNIT})`, 'i');
+
+/**
+ * An amount without its qualifier: `scant 1 oz` and `1 heaping oz` both state `1 oz`. For estimates; logging
+ * reads the amount as written, which a qualifier leaves unmeasured.
+ */
+export function statedAmount(amount: string): string {
+	return amount.trim().replace(LEADING_QUALIFIER, '').replace(EMBEDDED_QUALIFIER, '$1');
 }
 
 /** A saved line's amount and wording, with an echoed volume ("· 45 ml") kept with the amount. */

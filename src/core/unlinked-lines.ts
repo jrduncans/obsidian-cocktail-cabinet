@@ -1,4 +1,4 @@
-import { recipeVolumeMl, splitEcho, splitIngredient } from './recipe-amount';
+import { recipeVolumeMl, splitEcho, splitIngredient, statedAmount } from './recipe-amount';
 import { wikiLink } from './schema';
 import type { CabinetNote } from './schema';
 import type { WordingLink } from './link-text';
@@ -77,7 +77,7 @@ export const isMeasured = (text: string) => recipeVolumeMl(splitIngredient(plain
 export function isPour(text: string): boolean {
 	const amount = splitIngredient(plainIngredient(text)).amount;
 	if (recipeVolumeMl(amount) !== null) return true;
-	const exact = amount.replace(/^(?:a\s+)?\S+\s+(?=[\d¼½¾⅓⅔⅛⅜⅝⅞.,])/i, '');
+	const exact = statedAmount(amount);
 	if (exact !== amount && recipeVolumeMl(exact) !== null) return true;
 	const range = exact.match(/^(.+?)\s*[-–—]\s*(.+?)\s*([a-z.]+)$/i);
 	return (
