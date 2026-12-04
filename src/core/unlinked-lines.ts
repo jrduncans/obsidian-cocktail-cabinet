@@ -1,4 +1,4 @@
-import { recipeVolumeMl, splitEcho, splitIngredient } from './recipe-amount';
+import { recipeVolumeMl, splitEcho, splitIngredient, statedAmount } from './recipe-amount';
 import { wikiLink } from './schema';
 import type { CabinetNote } from './schema';
 import type { WordingLink } from './link-text';
@@ -71,15 +71,13 @@ export function ingredientKey(wording: string): string {
 export const isMeasured = (text: string) => recipeVolumeMl(splitIngredient(plainIngredient(text)).amount) !== null;
 
 /**
- * A line that pours a volume, even one logging can't measure exactly: a range ("1–2 oz") or a qualified
- * amount ("scant 1 oz"). The alcohol estimate counts these, so an unlinked one leaves it partial.
+ * A line that pours a volume, even one logging can't measure: a range ("1–2 oz"). The alcohol estimate counts
+ * these, so an unlinked one leaves it partial.
  */
 export function isPour(text: string): boolean {
 	const amount = splitIngredient(plainIngredient(text)).amount;
 	if (recipeVolumeMl(amount) !== null) return true;
-	const exact = amount.replace(/^(?:a\s+)?\S+\s+(?=[\d¼½¾⅓⅔⅛⅜⅝⅞.,])/i, '');
-	if (exact !== amount && recipeVolumeMl(exact) !== null) return true;
-	const range = exact.match(/^(.+?)\s*[-–—]\s*(.+?)\s*([a-z.]+)$/i);
+	const range = statedAmount(amount).match(/^(.+?)\s*[-–—]\s*(.+?)\s*([a-z.]+)$/i);
 	return (
 		!!range &&
 		recipeVolumeMl(`${range[1]} ${range[3]}`) !== null &&

@@ -334,3 +334,34 @@ void test('in stock means Have or Low, or a positive amount, as in the In stock 
 	assert.equal(hasStock({ 'cc-stock-tracking': 'status', 'cc-availability': 'Unknown' }), false);
 	assert.equal(hasStock({ 'cc-kind': 'bottle', 'cc-open-ml': 500 }), false);
 });
+
+void test('a qualified amount counts as the stated amount and leaves the estimate complete', () => {
+	const link = (): LinkInfo => ({ abv: 0.4, source: 'bottle', facts: [] });
+	const oz = 29.5735295625;
+	for (const [amount, ml, shape] of [
+		['scant 1 3/4 ounces', 1.75 * oz, 'measured'],
+		['Heavy 1 1/4 ounces', 1.25 * oz, 'measured'],
+		['a generous 2 oz', 2 * oz, 'measured'],
+		['1 heaping ounce', oz, 'measured'],
+		['1 1/2 scant ounces', 1.5 * oz, 'measured'],
+		['heavy ¾ oz (22 ml)', 0.75 * oz, 'measured'],
+		['1 heaping ounce / 30 ml', oz, 'measured'],
+		['scant 1 oz/30 ml', oz, 'measured'],
+		['2 heavy dashes', 2 * DASH_ML, 'dash'],
+		['heavy 1–2 oz', 1.5 * oz, 'range'],
+	] as const) {
+		const estimate = estimateAlcohol({ lines: [`${amount} [[Test Spirit|spirit]]`], method: 'Stir.', link });
+		assert.equal(estimate.lines[0]!.shape, shape, amount);
+		close(estimate.lines[0]!.ml, ml);
+		close(estimate.alcoholMl, ml * 0.4);
+		assert.equal(estimate.basis, shape === 'range' ? 'rough' : 'exact', amount);
+		assert.deepEqual(estimate.missing, [], amount);
+	}
+	const metric = estimateAlcohol({
+		lines: ['scant 1 oz / 30 ml [[Test Spirit]]'],
+		method: 'Stir.',
+		link,
+		settings: { ...DEFAULT_ESTIMATE_SETTINGS, volumeUnit: 'ml' },
+	});
+	close(metric.alcoholMl, 12);
+});

@@ -1,5 +1,5 @@
 import { linkTarget } from './ingredient-links';
-import { DEFAULT_VOLUME_UNIT, lineVolumeMl, recipeVolumeMl, splitIngredient } from './recipe-amount';
+import { DEFAULT_VOLUME_UNIT, lineVolumeMl, recipeVolumeMl, splitIngredient, statedAmount } from './recipe-amount';
 import type { VolumeUnit } from './recipe-amount';
 
 /**
@@ -178,7 +178,8 @@ function dashCount(text: string): number | null {
 
 /** The volume a line pours, and its shape. */
 function lineVolume(line: string, settings: EstimateSettings): { shape: LineShape; ml: number | null } {
-	const { amount, text } = splitIngredient(line);
+	const { amount: written, text } = splitIngredient(line);
+	const amount = statedAmount(written);
 	const measured = amount ? lineVolumeMl(line, settings.volumeUnit) : null;
 	if (measured !== null) return { shape: 'measured', ml: measured };
 	const dashes = amount.match(/^(.+?)\s*(dash(?:es)?|drops?)$/i);

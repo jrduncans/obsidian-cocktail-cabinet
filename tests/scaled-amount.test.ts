@@ -25,6 +25,7 @@ void test('restated volumes, echoes, ranges, and qualifiers all scale', () => {
 	assert.equal(scaledLine('1 oz / 30 ml gin', 2), '2 oz / 60 ml gin');
 	assert.equal(scaledLine('1–2 dashes bitters', 2), '2–4 dashes bitters');
 	assert.equal(scaledLine('scant 1 oz rum', 2), 'scant 2 oz rum');
+	assert.equal(scaledLine('1 heaping ounce rum', 2), '2 heaping ounces rum');
 	assert.equal(scaledLine('1/8 teaspoon (8 drops) saline', 2), '¼ teaspoon (16 drops) saline');
 });
 
