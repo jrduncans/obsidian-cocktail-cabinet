@@ -15,7 +15,7 @@ import {
 import type { CabinetNote } from '../src/core/schema';
 import { ingredientSection, localDate, renderNote } from '../src/core/notes';
 import { isWithin, pathIndex, relatedTargets } from '../src/core/relationships';
-import { starterPlan } from '../src/core/setup';
+import { cabinetViews, starterPlan } from '../src/core/setup';
 import { isLinkedView, LINKED_VIEWS, viewOpenLink } from '../src/core/view-links';
 import { STARTER_EXAMPLES, examplePlan } from '../src/catalog/examples';
 import { recipeVolumeMl, splitIngredient } from '../src/core/recipe-amount';
@@ -40,6 +40,35 @@ interface ParsedBase {
 	}[];
 }
 const parseBase = (content: string) => parseYaml(content) as ParsedBase;
+
+/** The brackets left open, or the first one closed wrongly, outside string literals. Blank when they balance. */
+function unbalanced(expression: string): string {
+	const closing: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+	const open: string[] = [];
+	for (const char of expression.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '')) {
+		if (char in closing) open.push(closing[char]!);
+		else if (')]}'.includes(char) && open.pop() !== char) return `unexpected ${char}`;
+	}
+	return open.reverse().join('');
+}
+
+// Obsidian shows a formula it can't parse as a blank column, with no error.
+void test('brackets balance in every generated Base formula and filter', () => {
+	assert.equal(unbalanced('if(a, " (", [b])'), '');
+	assert.equal(unbalanced('if(a, (b)'), ')');
+	assert.equal(unbalanced('if(a))'), 'unexpected )');
+	const expressions = (value: unknown): string[] =>
+		typeof value === 'string'
+			? [value]
+			: value && typeof value === 'object'
+				? Object.values(value).flatMap(expressions)
+				: [];
+	for (const file of cabinetViews('Cocktails')) {
+		const base = parseBase(file.content);
+		for (const expression of expressions([base.filters, base.formulas, base.views.map((view) => view.filters)]))
+			assert.equal(unbalanced(expression), '', `${file.path}: ${expression}`);
+	}
+});
 
 void test('cabinet paths remain inside a visible vault folder', () => {
 	assert.equal(cabinetFolder(' Drinks/Cabinet/ '), 'Drinks/Cabinet');
