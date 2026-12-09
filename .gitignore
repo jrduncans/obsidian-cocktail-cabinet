@@ -23,3 +23,6 @@ data.json
 
 # Local agent notes (machine paths, personal vaults)
 AGENTS.local.md
+
+# Local mise settings (vault paths for the install tasks)
+mise.local.toml
