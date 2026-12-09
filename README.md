@@ -97,7 +97,15 @@ For development, install into a test vault from any branch, uncommitted changes 
 pnpm run install:dev --vault '/path/to/test vault'
 ```
 
-It works like `install:vault` below without the clean-`main` check. Avoid symlinking the plugin folder to this repository instead: iCloud doesn't sync a symlink's target, so the plugin never reaches mobile. Generated bundles are ignored by Git.
+It works like `install:vault` below without the clean-`main` check. To skip typing the path, set it in `mise.local.toml` (ignored by Git) and run `mise run install:dev`:
+
+```toml
+[env]
+COCKTAIL_DEV_VAULT = "/path/to/test vault"
+COCKTAIL_VAULT = "/path/to/vault"
+```
+
+`mise run install:vault` does the same for `COCKTAIL_VAULT`. Avoid symlinking the plugin folder to this repository instead: iCloud doesn't sync a symlink's target, so the plugin never reaches mobile. Generated bundles are ignored by Git.
 
 To install in a real vault, or update it, run from a clean `main`:
 

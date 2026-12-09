@@ -25,3 +25,17 @@ shellcheck = "0.12.0"
 [env]
 _.path = ["{{config_root}}/node_modules/.bin"]
 ESLINT_FLAGS = "unstable_native_nodejs_ts_config"
+
+# Vault installs without typing paths. Each machine sets the paths in its own
+# mise.local.toml (ignored by Git):
+#   [env]
+#   COCKTAIL_DEV_VAULT = "/path/to/dev vault"
+#   COCKTAIL_VAULT = "/path/to/real vault"
+# The pnpm scripts still take --vault PATH for any other vault.
+[tasks."install:dev"]
+description = "Build what is checked out and install it in COCKTAIL_DEV_VAULT"
+run = 'pnpm run install:dev --vault "${COCKTAIL_DEV_VAULT:?set COCKTAIL_DEV_VAULT in mise.local.toml}"'
+
+[tasks."install:vault"]
+description = "Install a clean main in COCKTAIL_VAULT"
+run = 'pnpm run install:vault --vault "${COCKTAIL_VAULT:?set COCKTAIL_VAULT in mise.local.toml}"'
