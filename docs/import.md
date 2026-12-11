@@ -53,6 +53,10 @@ The page is parsed with `DOMParser`, never run. In order:
 
 The review opens as for pasted text, with the warnings it gives today, and **Original text** shows what was read from the page, so a fidelity check needs no second window. Glass, ice, and garnish have no fields; they stay where the source put them, in Method or Description, except for the lines read out of Ingredients described under [as built](#as-built).
 
+### Kept as text
+
+Text from outside the vault — a fetched page, pasted text (often copied from a page, which can hide text or replace what's copied), or an agent's `create-recipe` call — is shown in the note as written (`src/core/inert.ts`). Markup in it would otherwise act whenever the note is viewed: HTML and Markdown images load from the web, `![[note]]` shows another note, and code runs in plugins such as Dataview (a `dataviewjs` block, when its JavaScript queries are on) or Templater (`<%* %>`). So `<` before a tag or `%`, `![`, an image's brackets and the colon after its URL's scheme (else Obsidian links the URL), backticks, and tilde fences are escaped; a page's own escape stays as written, and an escaped backslash can't leave what follows it live. The name loses tags. Converting a note to a recipe escapes nothing: that text is the vault's own.
+
 ### Source
 
 `source` is the page's canonical URL (`<link rel="canonical">`, else the URL as given), with tracking parameters (`utm_*`, `fbclid`, and similar) removed. Today's `knowledge` has several with Instagram campaign strings attached.

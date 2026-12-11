@@ -3,6 +3,7 @@ import { parseRating, wikiLink } from './schema';
 import { exactIngredient, parseRecipeText, recipeIngredientNotes, suggestIngredient } from './recipe-import';
 import type { RecipeImport } from './recipe-import';
 import { fractionAmount, splitEcho } from './recipe-amount';
+import { inert } from './inert';
 import { splitTags, uniqueTags } from './recipe-tags';
 import { rememberedNote } from './written-as';
 import { joinWordingLink, wholeLinkSource, wordingLink } from './link-text';
@@ -42,7 +43,8 @@ export interface DraftOptions {
 }
 
 export function draftFromText(text: string, notes: readonly CabinetNote[], options: DraftOptions = {}): RecipeDraft {
-	const recipe = parseRecipeText(text);
+	// Agents pass text they copied from a page, so it's kept as text as pasted text is.
+	const recipe = inert(parseRecipeText(text));
 	return draftFromImport(recipe, notes, options);
 }
 

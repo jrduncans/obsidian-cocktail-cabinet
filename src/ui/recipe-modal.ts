@@ -1,6 +1,7 @@
 import { ButtonComponent, htmlToMarkdown, requestUrl, setIcon } from 'obsidian';
 import type { TFile } from 'obsidian';
 import type CocktailCabinetPlugin from '../main';
+import { inert, inertText } from '../core/inert';
 import { parseRecipeText } from '../core/recipe-import';
 import type { RecipeImport } from '../core/recipe-import';
 import { readRecipePage, recipeUrl, sourceUrl } from '../core/web-recipe';
@@ -149,7 +150,9 @@ export class RecipeModal extends CabinetForm {
 
 	private review(text: string) {
 		const { body, metadata } = readRecipeDocument(text);
-		const recipe = parseRecipeText(body, metadata);
+		// Pasted text is often copied from a page, so it's kept as text like a page's; a note being converted is the vault's own.
+		const parsed = parseRecipeText(body, metadata);
+		const recipe = this.snapshot ? parsed : inert(parsed);
 		if (!recipe.ingredients.length && !this.snapshot) {
 			throw new Error(
 				'No ingredient lines found. Use one ingredient per line, with amounts or list bullets, or add an Ingredients heading.',
@@ -188,7 +191,10 @@ export class RecipeModal extends CabinetForm {
 			this.contentEl.createEl('p', {
 				text: 'Additional source properties were kept in the description for review.',
 			});
-			recipe.description = [recipe.description, `Imported properties:\n\n${JSON.stringify(extra, null, 2)}`]
+			recipe.description = [
+				recipe.description,
+				`Imported properties:\n\n${inertText(JSON.stringify(extra, null, 2))}`,
+			]
 				.filter(Boolean)
 				.join('\n\n');
 		}
