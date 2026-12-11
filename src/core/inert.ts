@@ -39,15 +39,30 @@ export function inertText(text: string): string {
 	);
 }
 
+/**
+ * Text without tags or any "<": a tag's text goes with it, while text after a "<" that no ">" closes stays.
+ * One pass over the characters, so removing a tag can't join the text around it into another.
+ */
+function withoutTags(text: string): string {
+	let kept = '';
+	let tag: string | null = null;
+	for (const character of text) {
+		if (character === '<') {
+			// An earlier "<" that never closed was just a character: its text stays.
+			if (tag !== null) kept += tag;
+			tag = '';
+		} else if (tag === null) kept += character;
+		else if (character === '>') tag = null;
+		else tag += character;
+	}
+	return tag === null ? kept : kept + tag;
+}
+
 /** A recipe from outside the vault, its text shown as written. The name, which becomes a filename, loses tags. */
 export function inert(recipe: RecipeImport): RecipeImport {
 	return {
 		...recipe,
-		// Whole tags go, and so does any other "<", such as an unclosed tag's: no "<" is left to start one.
-		name: recipe.name
-			.replace(/<[^<>]*>|</g, '')
-			.replace(/\s+/g, ' ')
-			.trim(),
+		name: withoutTags(recipe.name).replace(/\s+/g, ' ').trim(),
 		ingredients: recipe.ingredients.map((line) => ({ amount: inertText(line.amount), text: inertText(line.text) })),
 		method: inertText(recipe.method),
 		description: inertText(recipe.description),
