@@ -247,6 +247,23 @@ void test('HTML smuggled into a page’s recipe stays text in the note', () => {
 	assert.equal(unclosed.recipe.name, 'Sour img src=x onerror=y');
 });
 
+void test('Markdown images in a page’s recipe stay text in the note', () => {
+	const data = {
+		'@type': 'Recipe',
+		name: 'Tracked Sour',
+		description: '![](https://t.example/p.gif)Bright and tart, ![[Secret note]] and \\![kept](x).',
+		recipeIngredient: ['2 oz gin ![x](https://t.example/i.gif)', '¾ oz lemon juice'],
+		recipeInstructions: ['Shake with ice. ![](https://t.example/m.gif)'],
+	};
+	const { recipe } = read(page(`<script type="application/ld+json">${JSON.stringify(data)}</script>`, ''));
+	assert.equal(
+		recipe.description,
+		'\\![](https://t.example/p.gif)Bright and tart, \\![[Secret note]] and \\![kept](x).',
+	);
+	assert.equal(recipe.ingredients[0]!.text, 'gin \\![x](https://t.example/i.gif)');
+	assert.equal(recipe.method, 'Shake with ice. \\![](https://t.example/m.gif)');
+});
+
 /** A synthetic page shaped like Difford's Guide as Obsidian is served it: no recipe data, comments in articles. */
 const diffords = (extra = '') =>
 	page(
