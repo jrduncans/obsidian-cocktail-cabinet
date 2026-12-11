@@ -80,6 +80,25 @@ void test('logging lists the type’s own bottles first, then each subtype’s u
 	assert.equal(named.initialSelection, plain.path);
 });
 
+void test('a type line selects its one own bottle over subtype bottles, or the one subtype bottle alone', () => {
+	const bibToo = note('Second Bonded', 'bottle', [bonded.path]);
+	const all = [...notes, bibToo];
+	const pick = (...sources: CabinetNote[]) =>
+		classifyLoggingLines(
+			'### Ingredients\n- 60 ml [[Bourbon]]',
+			all,
+			sources.map(stocked),
+			(link) => all.find((item) => item.name === link.split('|')[0])?.path ?? null,
+		).counted[0]!.initialSelection;
+	assert.equal(pick(plain), plain.path);
+	assert.equal(pick(bib), bib.path);
+	assert.equal(pick(plain, bib), plain.path);
+	assert.equal(pick(plain, bib, bibToo), plain.path);
+	assert.equal(pick(plain, plainToo), null);
+	assert.equal(pick(plain, plainToo, bib), null);
+	assert.equal(pick(bib, bibToo), null);
+});
+
 void test('a type estimates from its own stocked bottles, then its subtypes’, then its typical ABV', () => {
 	const type = (fields: object) => noteAbv({ kind: 'type', abvTypical: 0.43, ...fields });
 	assert.deepEqual(type({ stockedAbvs: [0.4], subtypeStockedAbvs: [0.5] }), { abv: 0.4, source: 'stocked' });
