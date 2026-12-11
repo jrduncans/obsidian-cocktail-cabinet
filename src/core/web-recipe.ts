@@ -328,10 +328,11 @@ const IMAGE_START = /(^|[^\\])!(\[+)/g;
  * links a bare URL unless the colon after its scheme is escaped as well.
  */
 function plainImages(text: string): string {
-	const brackets = (run: string) => run.replace(/\[/g, '\\[');
+	// A backslash the page wrote is kept as one, not read as an escape of what follows it.
+	const literal = (part: string) => part.replace(/\\/g, '\\\\');
 	const escapeImages = (value: string) =>
 		value.replace(IMAGE, (_, before: string, words: string, url: string) => {
-			return `${before}\\!\\[${words}\\](${url.replace(/:\/\//g, '\\://')})`;
+			return `${before}\\!\\[${literal(words)}\\](${literal(url).replace(/:\/\//g, '\\://')})`;
 		});
 	// Again until nothing changes: a match takes the ")" that an image right after it needs as its preceding text.
 	let images = text;
@@ -340,7 +341,7 @@ function plainImages(text: string): string {
 		previous = images;
 		images = escapeImages(images);
 	} while (images !== previous);
-	return images.replace(IMAGE_START, (_, before: string, run: string) => `${before}\\!${brackets(run)}`);
+	return images.replace(IMAGE_START, (_, before: string, run: string) => `${before}\\!${'\\['.repeat(run.length)}`);
 }
 
 /**

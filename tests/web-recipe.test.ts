@@ -257,6 +257,14 @@ void test('Markdown images in a page’s recipe stay plain text in the note', ()
 		recipeInstructions: ['Shake with ice. ![](https://t.example/m.gif)![a](http://t.example/n.gif)'],
 	};
 	const { recipe } = read(page(`<script type="application/ld+json">${JSON.stringify(data)}</script>`, ''));
+	// A backslash in an image's text or URL is shown as written, not read as an escape ("http:\//" isn't "http://").
+	const backslashes = read(
+		page(
+			`<script type="application/ld+json">${JSON.stringify({ ...data, description: '![a\\b](http:\\//t.example/q.gif)' })}</script>`,
+			'',
+		),
+	);
+	assert.equal(backslashes.recipe.description, '\\!\\[a\\\\b\\](http:\\\\//t.example/q.gif)');
 	// Brackets and the scheme's colon are escaped too: Obsidian would otherwise show a link to the image.
 	// A page's own escape is left as written, and a URL outside an image stays a link.
 	assert.equal(
