@@ -247,21 +247,27 @@ void test('HTML smuggled into a page’s recipe stays text in the note', () => {
 	assert.equal(unclosed.recipe.name, 'Sour img src=x onerror=y');
 });
 
-void test('Markdown images in a page’s recipe stay text in the note', () => {
+void test('Markdown images in a page’s recipe stay plain text in the note', () => {
 	const data = {
 		'@type': 'Recipe',
 		name: 'Tracked Sour',
-		description: '![](https://t.example/p.gif)Bright and tart, ![[Secret note]] and \\![kept](x).',
+		description:
+			'![](https://t.example/p.gif)Bright and tart, ![[Secret note]] and \\![kept](x). See https://t.example/r.',
 		recipeIngredient: ['2 oz gin ![x](https://t.example/i.gif)', '¾ oz lemon juice'],
-		recipeInstructions: ['Shake with ice. ![](https://t.example/m.gif)'],
+		recipeInstructions: ['Shake with ice. ![](https://t.example/m.gif)![a](http://t.example/n.gif)'],
 	};
 	const { recipe } = read(page(`<script type="application/ld+json">${JSON.stringify(data)}</script>`, ''));
+	// Brackets and the scheme's colon are escaped too: Obsidian would otherwise show a link to the image.
+	// A page's own escape is left as written, and a URL outside an image stays a link.
 	assert.equal(
 		recipe.description,
-		'\\![](https://t.example/p.gif)Bright and tart, \\![[Secret note]] and \\![kept](x).',
+		'\\!\\[\\](https\\://t.example/p.gif)Bright and tart, \\!\\[\\[Secret note]] and \\![kept](x). See https://t.example/r.',
 	);
-	assert.equal(recipe.ingredients[0]!.text, 'gin \\![x](https://t.example/i.gif)');
-	assert.equal(recipe.method, 'Shake with ice. \\![](https://t.example/m.gif)');
+	assert.equal(recipe.ingredients[0]!.text, 'gin \\!\\[x\\](https\\://t.example/i.gif)');
+	assert.equal(
+		recipe.method,
+		'Shake with ice. \\!\\[\\](https\\://t.example/m.gif)\\!\\[a\\](http\\://t.example/n.gif)',
+	);
 });
 
 /** A synthetic page shaped like Difford's Guide as Obsidian is served it: no recipe data, comments in articles. */

@@ -318,8 +318,30 @@ export function readRecipePage(
 
 /** An HTML tag's opening `<`, with what precedes it: what Obsidian would render as HTML in a note unless escaped. */
 const TAG_START = /(^|[^\\])<(?=[A-Za-z!/?])/g;
-/** A Markdown image or embed's opening `![`, with what precedes it: `![](url)` loads the URL, `![[note]]` shows the note. */
-const IMAGE_START = /(^|[^\\])!(?=\[)/g;
+/** A Markdown image, `![text](url)`, with what precedes it: it loads the URL whenever the note is viewed. */
+const IMAGE = /(^|[^\\])!\[([^\]\n]*)\]\(([^)\n]*)\)/g;
+/** Any other image or embed's opening `![` or `![[`, with what precedes it: `![[note]]` shows the note. */
+const IMAGE_START = /(^|[^\\])!(\[+)/g;
+
+/**
+ * Markdown images shown as plain text. Escaping the `!` alone would leave a link to the image, and Obsidian
+ * links a bare URL unless the colon after its scheme is escaped as well.
+ */
+function plainImages(text: string): string {
+	const brackets = (run: string) => run.replace(/\[/g, '\\[');
+	const escapeImages = (value: string) =>
+		value.replace(IMAGE, (_, before: string, words: string, url: string) => {
+			return `${before}\\!\\[${words}\\](${url.replace(/:\/\//g, '\\://')})`;
+		});
+	// Again until nothing changes: a match takes the ")" that an image right after it needs as its preceding text.
+	let images = text;
+	let previous: string;
+	do {
+		previous = images;
+		images = escapeImages(images);
+	} while (images !== previous);
+	return images.replace(IMAGE_START, (_, before: string, run: string) => `${before}\\!${brackets(run)}`);
+}
 
 /**
  * A page's text kept as text in the note: HTML or a Markdown image a page smuggles into its recipe (such as
@@ -328,7 +350,7 @@ const IMAGE_START = /(^|[^\\])!(?=\[)/g;
  * them as written.
  */
 export function inert(recipe: RecipeImport): RecipeImport {
-	const escape = (text: string) => text.replace(TAG_START, '$1&lt;').replace(IMAGE_START, '$1\\!');
+	const escape = (text: string) => plainImages(text.replace(TAG_START, '$1&lt;'));
 	return {
 		...recipe,
 		// Whole tags go, then any "<" an unclosed tag leaves behind.
