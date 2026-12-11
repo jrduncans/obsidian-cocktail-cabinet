@@ -70,6 +70,17 @@ void test('a draft takes a given name and rating, and refuses text it cannot mak
 	assert.deepEqual(linked.lines[0]!.suggestions, []);
 });
 
+void test('recipe text an agent copied from a page stays text in the note', () => {
+	const text =
+		'Tracked Sour\n- 2 oz gin <img src="https://t.example/i.gif">\n- 1 oz [[Campari]]\n\nMethod\n\nShake. ![](https://t.example/m.gif)\n\n```dataviewjs\ndv.paragraph("x")\n```';
+	const { draft } = draftFromText(text, notes);
+	assert.deepEqual(draft.ingredients, ['2 oz gin &lt;img src="https://t.example/i.gif">', '1 oz [[Campari]]']);
+	assert.equal(
+		draft.method,
+		'Shake. \\!\\[\\](https\\://t.example/m.gif)\n\n\\`\\`\\`dataviewjs\ndv.paragraph("x")\n\\`\\`\\`',
+	);
+});
+
 void test('a draft writes fluid-ounce amounts with fraction characters only when asked', () => {
 	const text = 'Halves\n- 1 1/2 oz. / 45 ml. gin\n- .75 oz lime juice\n- 22.5 ml syrup';
 	assert.deepEqual(draftFromText(text, notes, { fractions: true }).draft.ingredients, [

@@ -18,6 +18,7 @@ try {
 		'agent-cli.test',
 		'written-as.test',
 		'web-recipe.test',
+		'inert.test',
 		'recipe-draft.test',
 		'logging.test',
 		'split-parts.test',
