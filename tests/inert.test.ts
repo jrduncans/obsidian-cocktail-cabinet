@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { inertText } from '../src/core/inert';
+import { inert, inertText } from '../src/core/inert';
 
 void test('code is shown as text, so no plugin runs it when the note is viewed', () => {
 	assert.equal(
@@ -36,4 +36,17 @@ void test('long hostile text is escaped in linear time', () => {
 	const started = performance.now();
 	for (const piece of ['![a](', '![', '<', '\\', '`', '![a\\']) inertText(piece.repeat(100_000));
 	assert.ok(performance.now() - started < 1000, 'escaping took over a second');
+});
+
+void test('no "<" is left in a name, even where removing one tag would join another', () => {
+	const recipe = {
+		name: 'Odd <scr<b>ipt> Sour <i',
+		source: '',
+		ingredients: [],
+		method: '',
+		description: '',
+		tastingNotes: '',
+		warnings: [],
+	};
+	assert.equal(inert(recipe).name, 'Odd script> Sour i');
 });

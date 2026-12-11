@@ -43,10 +43,9 @@ export function inertText(text: string): string {
 export function inert(recipe: RecipeImport): RecipeImport {
 	return {
 		...recipe,
-		// Whole tags go, then any "<" an unclosed tag leaves behind.
+		// Whole tags go, and so does any other "<", such as an unclosed tag's: no "<" is left to start one.
 		name: recipe.name
-			.replace(/<[^<>]*>/g, '')
-			.replace(/</g, '')
+			.replace(/<[^<>]*>|</g, '')
 			.replace(/\s+/g, ' ')
 			.trim(),
 		ingredients: recipe.ingredients.map((line) => ({ amount: inertText(line.amount), text: inertText(line.text) })),
