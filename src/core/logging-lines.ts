@@ -161,7 +161,8 @@ export function classifyLoggingLines(
 			const type = subtypeOf(path);
 			if (type) groups.set(type.name, [...(groups.get(type.name) ?? []), path]);
 		}
-		const candidates = [...stocked.filter((path) => !subtypeOf(path)), ...[...groups.values()].flat()];
+		const own = stocked.filter((path) => !subtypeOf(path));
+		const candidates = [...own, ...[...groups.values()].flat()];
 		const named = linked.filter(
 			(target) => (target.kind === 'bottle' || target.kind === 'ingredient') && candidates.includes(target.path),
 		);
@@ -177,14 +178,17 @@ export function classifyLoggingLines(
 			...(groups.size ? { candidateGroups: [...groups].map(([label, paths]) => ({ label, paths })) } : {}),
 			// Nothing in the cabinet stocks this (e.g. fresh juice): default to not subtracting, still adjustable.
 			// Catch-all alternatives are never chosen for you, even when the named bottle is out.
+			// A plain type line means a plain bottle: its one own bottle wins over subtype bottles.
 			initialSelection:
 				!matching.length && !alternatives.length
 					? SKIP_LINE
 					: named.length === 1
 						? named[0]!.path
-						: candidates.length === 1
-							? candidates[0]!
-							: null,
+						: own.length === 1
+							? own[0]!
+							: candidates.length === 1
+								? candidates[0]!
+								: null,
 		});
 	}
 	return { counted, skipped };
