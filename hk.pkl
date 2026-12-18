@@ -22,7 +22,7 @@ local linters = new Mapping<String, Step> {
   ["typos"] = Builtins.typos
 
   // GitHub Actions workflows
-  ["jactionlint"] = Builtins.jactionlint
+  ["arbitre"] = Builtins.arbitre
 
   // TypeScript / JavaScript / JSON / CSS / Markdown
   ["eslint"] = Builtins.eslint
@@ -30,13 +30,9 @@ local linters = new Mapping<String, Step> {
   ["tsc"] = Builtins.tsc
   // Tool configuration
   ["mise"] = Builtins.mise
-  // Plain pkl can't resolve the hk: URIs above, so hand them to `hk read`.
-  ["pkl"] = (Builtins.pkl) {
-    check {
-      command = "pkl eval --external-module-reader 'hk=hk read' {{files}} >/dev/null"
-    }
-  }
+  ["pkl"] = Builtins.pkl
   ["pkl_format"] = Builtins.pkl_format
+  ["hk_validate"] = Builtins.hk_validate
   // Unit tests and the catalog checks; under a second. CI runs them through `hk check`.
   ["test"] = new Step {
     glob = List("src/**", "tests/**", "scripts/**", "package.json", "pnpm-lock.yaml")
@@ -58,6 +54,13 @@ hooks {
   ["pre-commit"] {
     steps {
       ["no_commit_to_branch"] = Builtins.no_commit_to_branch
+    }
+  }
+  ["pre-push"] {
+    steps {
+      // Secrets in any pushed commit, including one a later commit removes. hk
+      // fails a push of several refs at once: push one at a time.
+      ["gitleaks"] = (Builtins.gitleaks) { scan = "commits" }
     }
   }
 }
