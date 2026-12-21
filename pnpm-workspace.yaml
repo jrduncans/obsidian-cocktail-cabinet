@@ -16,11 +16,14 @@ trustPolicy: no-downgrade
 allowBuilds:
     esbuild: true
 
-# Patches a vulnerable development dependency: obsidian pins moment to 2.29.4.
+# Patches vulnerable development dependencies: obsidian pins moment to 2.29.4.
 # The plugin bundle keeps obsidian external and uses its bundled moment export,
 # so this affects only type checking and tests.
+# eslint-plugin-n (from eslint-plugin-obsidianmd) accepts only minimatch 9, which
+# has no patched release. Remove its override once it accepts minimatch 11.
 overrides:
     obsidian>moment: 2.31.0
+    eslint-plugin-n>minimatch: ^11.0.10
 
 # `pnpm version` tags releases with the bare version (0.4.1, not v0.4.1):
 # Obsidian requires the release tag to match manifest.json's version.
