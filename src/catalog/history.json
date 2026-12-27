@@ -561,6 +561,12 @@
 		"abvTypical": [
 			null,
 			0.68
+		],
+		"substitutes": [
+			null,
+			[
+				"Pastis"
+			]
 		]
 	},
 	"type/Pastis": {

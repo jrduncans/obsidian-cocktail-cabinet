@@ -9,6 +9,8 @@ export interface CatalogEntry extends NoteDraft {
 	parentIsType?: true;
 	/** For other stock: the catalog types it supplies. */
 	provides?: readonly string[];
+	/** For types: other catalog types offered when nothing in stock fits this one. */
+	substitutes?: readonly string[];
 }
 
 type TypeDefinition = [name: string, description: string, properties?: Properties];
@@ -901,6 +903,20 @@ for (const [name, percent] of Object.entries(TYPICAL_ABV_PERCENT)) {
 	entry.properties = { ...entry.properties, [PROP.abvTypical]: Math.round(percent * 10) / 1000 };
 }
 
+/**
+ * Types that stand in for another when it's out: one way, and only where most recipes work with the swap
+ * (docs/cabinet-design.md#named-substitutes).
+ */
+const SUBSTITUTES: Readonly<Record<string, readonly string[]>> = {
+	Absinthe: ['Pastis'],
+};
+for (const [name, substitutes] of Object.entries(SUBSTITUTES)) {
+	const find = (type: string) => entries.find((item) => item.kind === 'type' && item.name === type);
+	const entry = find(name);
+	if (!entry || !substitutes.every(find)) throw new Error(`Missing substitute type for ${name}`);
+	entry.substitutes = substitutes;
+}
+
 export const STARTER_CATALOG: readonly CatalogEntry[] = entries;
 
 export function catalogDraft(
@@ -919,10 +935,9 @@ export function catalogDraft(
 		);
 		properties[property] = link;
 	}
-	if (entry.provides) {
-		properties[PROP.provides] = entry.provides.map((name) =>
-			wikiLink(paths.get(`type/${fileName(name)}`) || notePath(root, 'type', name), name),
-		);
-	}
+	const typeLink = (name: string) =>
+		wikiLink(paths.get(`type/${fileName(name)}`) || notePath(root, 'type', name), name);
+	if (entry.provides) properties[PROP.provides] = entry.provides.map(typeLink);
+	if (entry.substitutes) properties[PROP.substitutes] = entry.substitutes.map(typeLink);
 	return { ...entry, properties };
 }

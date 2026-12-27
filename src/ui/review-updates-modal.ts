@@ -334,7 +334,7 @@ export class ReviewUpdatesModal extends Modal {
 function show(field: CatalogField, value: FieldValue): string {
 	if (value === null) return field === 'parent' ? 'None (standalone)' : field === 'catchAll' ? 'No' : 'Not set';
 	if (field === 'abvTypical' && typeof value === 'number') return `${Math.round(value * 1000) / 10}%`;
-	if (Array.isArray(value)) return value.join(', ');
+	if (Array.isArray(value)) return value.join(', ') || 'None';
 	if (typeof value === 'boolean') return value ? 'Yes' : 'No';
 	return String(value);
 }

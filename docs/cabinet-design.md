@@ -479,6 +479,18 @@ Decided 2026-11-24, from the question of whether **Tidy this recipe** should rea
 - **Tidying stays per recipe.** No review across recipes for now, as [agreed for link text](link-text.md#decisions): forms, pasted and page recipes, and `create-recipe` already convert as they read, so new mess is unlikely, and there isn't yet evidence that recipes drift untidy. Revisit if untidy recipes keep turning up, or if changing a note's `cc-name` by hand leaves recipes' link text stale, which nothing catches; renames through Obsidian are followed since 2026-11-24.
 - **Mobile.** A view's flow of list, then note, then back is accepted on phones; checked in an emulation pass rather than designed separately. Built 2026-11-24, from that pass: on a phone a note opens in a tab rather than a split, reused the same way, since two columns don't fit; tablets keep the split. Obsidian's mobile emulation runs at tablet width, so the phone case is checked on a phone.
 
+## Named substitutes
+
+Agreed and built 2026-12-26, for absinthe. Many classic recipes call for a little absinthe, and pastis usually works, yet a cabinet with a bottle of Pernod was told absinthe was missing (in `knowledge`, the only thing missing from 12 recipes). Neither is a kind of the other, so a [subtype](#subtypes) would be wrong; Anise Spirit already says how they're related, and [sharing a family doesn't make a swap](availability.md#decisions).
+
+- **The model.** A type lists other types in `cc-substitutes`. Types only, so a single bottle such as O.F.T.D. for Demerara 151 Rum isn't covered. One way: Absinthe lists Pastis, and a pastis recipe doesn't suggest absinthe. No chains: a substitute's own substitutes don't count.
+- **Matching.** Only when nothing that fits is in stock, and never counted as Have. A line naming a bottle uses its type's list.
+- **Logging.** Offered under a "Substitutes" heading, never selected for you. As before, dashes and rinses without an amount aren't subtracted, so they have no picker.
+- **What should I buy?** Leaves out a recipe line a substitute covers, as it does for catch-all types and subtypes.
+- **Navigation.** Unchanged: Pernod's Recipes section doesn't list absinthe recipes.
+- **Forms.** **Substitutes (optional)** in **Edit cabinet note** on a type.
+- **Starter.** Only Pastis for Absinthe; another pair needs a case as clear. Existing cabinets get it through the [catalog update](ownership.md). Clearing the field saves an empty list, which the catalog treats as the user's choice rather than a blank to fill in.
+
 ## Classification principles
 
 Agreed on 2026-11-03 while building the knowledge adoption mapping, which applies them.
@@ -491,7 +503,7 @@ Agreed on 2026-11-03 while building the knowledge adoption mapping, which applie
 - Classify by recipe role, not production detail.
 - Catch-all names must not read as "any": Specialty Bitters, Flavored Rum. Mark them as [catch-all types](#catch-all-types).
 - Migration keeps a recipe link's existing meaning unless its wording says something more specific.
-- Directional substitutions are not modeled as types; the logging picker's "Other bottle…" covers them until a substitution feature exists.
+- Directional substitutions are not modeled as types. A type can [name substitutes](#named-substitutes); the logging picker's "Other bottle…" covers the rest.
 
 ## Open decisions
 

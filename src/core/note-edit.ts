@@ -10,7 +10,7 @@ import { parseTags } from './recipe-tags';
  */
 export const EDIT_FIELDS = {
 	family: [PROP.category],
-	type: [PROP.family, PROP.type, PROP.catchAll, PROP.shoppingList, PROP.abvTypical],
+	type: [PROP.family, PROP.type, PROP.catchAll, PROP.substitutes, PROP.shoppingList, PROP.abvTypical],
 	bottle: [PROP.type, PROP.volume, PROP.abv, PROP.shoppingList],
 	ingredient: [PROP.provides, PROP.form, PROP.shoppingList],
 	recipe: ['source', 'rating', 'tags'],
@@ -42,6 +42,8 @@ export interface FieldEdit {
 	form?: string;
 	shoppingList?: boolean;
 	catchAll?: boolean;
+	/** A type's substitute types, as links. */
+	substitutes?: string[];
 	source?: string;
 	/** Empty for unrated, a whole number, or `keep` for an unreadable saved value. */
 	rating?: string;
@@ -153,6 +155,10 @@ export function planFieldEdit(kind: EditableKind, before: Record<string, unknown
 	}
 	if (kind === 'type' && edit.catchAll !== undefined && edit.catchAll !== (before[PROP.catchAll] === true)) {
 		set(PROP.catchAll, edit.catchAll);
+	}
+	if (kind === 'type' && edit.substitutes) {
+		// Cleared is saved as an empty list: a missing value is one the catalog may fill in (docs/ownership.md).
+		if (edit.substitutes.length || before[PROP.substitutes]) set(PROP.substitutes, edit.substitutes);
 	}
 	if (
 		kind !== 'family' &&

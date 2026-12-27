@@ -1,4 +1,4 @@
-import { fitsLine, lesserType } from './logging-lines';
+import { fitsLine, isNamedSubstitute, lesserType } from './logging-lines';
 import type { StockSource } from './logging-stock';
 import { readLine } from './line-reading';
 import { pathIndex } from './relationships';
@@ -11,7 +11,7 @@ import { ingredientLines, isGarnish } from './unlinked-lines';
 /**
  * One Ingredients line's availability, best first. See docs/availability.md.
  * `short`: volume-tracked sources hold less than one serving's pour. `substitute`: only a likely
- * substitute (a catch-all sibling or a subtype's parent bottle) is stocked, never counted as Have.
+ * substitute (a catch-all sibling, a subtype's parent bottle, or a type's named substitute) is stocked, never counted as Have.
  */
 export const LINE_STATES = ['have', 'low', 'substitute', 'unknown', 'short', 'missing', 'unlinked'] as const;
 export type LineState = (typeof LINE_STATES)[number];
@@ -115,7 +115,13 @@ function forTarget(target: CabinetNote, context: AvailabilityContext) {
 	if (!answer) {
 		const { notes, sources } = context;
 		const fits = new Set(sources.filter((source) => fitsLine(notes, source.note, target)));
-		const lesser = new Set(sources.filter((source) => !fits.has(source) && lesserType(notes, source.note, target)));
+		const lesser = new Set(
+			sources.filter(
+				(source) =>
+					!fits.has(source) &&
+					(lesserType(notes, source.note, target) || isNamedSubstitute(notes, source.note, target)),
+			),
+		);
 		pass.set(target.path, (answer = { fits, lesser }));
 	}
 	return answer;
