@@ -23,6 +23,7 @@ try {
 		'logging.test',
 		'split-parts.test',
 		'subtypes.test',
+		'substitutes.test',
 		'availability.test',
 		'catalog-sync.test',
 		'alcohol-estimate.test',
