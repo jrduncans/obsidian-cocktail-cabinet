@@ -119,6 +119,31 @@ void test('fields still at an earlier catalog value update silently; edited ones
 	assert.equal((await catalog.plan()).review.length, 1);
 });
 
+void test('a type without substitutes gets the catalog’s, but a cleared list is the user’s', async () => {
+	const { contents, catalog, edit, split } = fixture();
+	const absinthe = 'Cocktails/Types/Absinthe.md';
+	const saved = () => split(contents.get(absinthe)!).properties['cc-substitutes'];
+	const link = '[[Cocktails/Types/Pastis|Pastis]]';
+	assert.deepEqual(saved(), [link]);
+	const write = (line: string) =>
+		edit(absinthe, (content) => content.replace(/^cc-substitutes:.*\n(?: {2}- .*\n)*/m, line));
+	write('');
+	const plan = await catalog.plan();
+	assert.deepEqual(
+		plan.silent.map((update) => [update.name, update.field]),
+		[['Absinthe', 'substitutes']],
+	);
+	await catalog.apply(plan.silent);
+	assert.deepEqual(saved(), [link]);
+	write('cc-substitutes: []\n');
+	const cleared = await catalog.plan();
+	assert.deepEqual(cleared.silent, []);
+	assert.deepEqual(
+		cleared.review.map((update) => [update.field, update.yours, update.next]),
+		[['substitutes', [], ['Pastis']]],
+	);
+});
+
 void test('an edited parent is offered, and using the catalog’s rewrites the link', async () => {
 	const { contents, catalog, edit, split } = fixture();
 	edit(BOURBON, (content) =>
@@ -237,7 +262,7 @@ void test('a note of the user’s at a missing entry’s path is a conflict, and
 	const { additions } = await catalog.plan();
 	assert.deepEqual(
 		additions.map((item) => [item.id, item.existing]),
-		[['type/Absinthe', { kind: 'type', differs: ['description', 'parent', 'abvTypical'] }]],
+		[['type/Absinthe', { kind: 'type', differs: ['description', 'parent', 'abvTypical', 'substitutes'] }]],
 	);
 	await catalog.adopt(additions[0]!);
 	const { properties, body } = split(contents.get(absinthe)!);

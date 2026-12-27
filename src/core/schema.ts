@@ -34,6 +34,8 @@ export const PROP = {
 	shoppingList: 'cc-shopping-list',
 	/** Types: a grouping whose bottles aren't assumed to replace each other (Amaro, Specialty Bitters). */
 	catchAll: 'cc-catch-all',
+	/** Types: other types offered when nothing in stock fits this one (Pastis for Absinthe). One way. */
+	substitutes: 'cc-substitutes',
 	/** Bottles and other stock: date last recorded as bought (Record purchases, Bought more). */
 	lastPurchased: 'cc-last-purchased',
 	/** Bottles and other stock: date last selected when logging a cocktail. */
@@ -61,6 +63,8 @@ export interface CabinetNote {
 	writtenAs?: string[];
 	/** Types only: `cc-catch-all` is true. */
 	catchAll?: boolean;
+	/** Types only: paths of the types in `cc-substitutes`. */
+	substitutes?: string[];
 }
 
 export interface NoteDraft {

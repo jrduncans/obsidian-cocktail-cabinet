@@ -17,9 +17,9 @@ export interface CountedLine {
 	range?: { lowMl: number; highMl: number };
 	targets: string[];
 	candidates: string[];
-	/** Stocked bottles sharing a named bottle's catch-all type: offered as likely substitutes, never preselected. */
+	/** Stocked likely substitutes (`lesserType`, `isNamedSubstitute`): offered, never preselected. */
 	alternatives: string[];
-	/** Heading for `alternatives`, such as "Other Amaro". */
+	/** Heading for `alternatives`, such as "Other Amaro", or "Substitutes" when a type names them. */
 	alternativesLabel?: string;
 	/** Candidates reached through a subtype of a linked type, listed after the type's own bottles under the subtype's name. */
 	candidateGroups?: { label: string; paths: string[] }[];
@@ -41,6 +41,12 @@ export interface LoggingLines {
 	counted: CountedLine[];
 	skipped: SkippedLine[];
 }
+
+/** Stocked in mL, or tracked by status as Have or Low. */
+const inStock = (source: StockSource) =>
+	isStocked(source) ||
+	(source.fields[PROP.stockTracking] === 'status' &&
+		['Have', 'Low'].includes(String(source.fields[PROP.availability])));
 
 /** The types two bottles share. */
 function sharedTypes(notes: readonly CabinetNote[], source: CabinetNote, target: CabinetNote): CabinetNote[] {
@@ -81,6 +87,18 @@ export function lesserType(
 		target.kind === 'type' ? target : target.kind === 'bottle' ? byPath.get(target.parents[0] ?? '') : undefined;
 	const parent = parentType(byPath, subtype);
 	return parent && source.kind === 'bottle' && isWithin(notes, source.path, parent.path) ? parent : undefined;
+}
+
+/**
+ * Whether a source is of a type that the line's type names as a substitute (Pernod, a pastis, for Absinthe).
+ * A line naming a bottle uses its type's list. One way, and a substitute's own substitutes don't count.
+ */
+export function isNamedSubstitute(notes: readonly CabinetNote[], source: CabinetNote, target: CabinetNote): boolean {
+	const byPath = pathIndex(notes);
+	const type = target.kind === 'bottle' ? byPath.get(target.parents[0] ?? '') : target;
+	return (type?.kind === 'type' ? (type.substitutes ?? []) : []).some(
+		(path) => byPath.get(path)?.kind === 'type' && isWithin(notes, source.path, path),
+	);
 }
 
 export function classifyLoggingLines(
@@ -130,7 +148,22 @@ export function classifyLoggingLines(
 				const type = linked.map((target) => lesserType(notes, source.note, target)).find(Boolean);
 				return type && isStocked(source) ? [{ path: source.note.path, type }] : [];
 			});
-		const alternatives = lesser.map((item) => item.path);
+		// Substitutes a type names are only for when nothing that fits is in stock.
+		const named = matching.some(inStock)
+			? []
+			: sources.filter(
+					(source) =>
+						isStocked(source) &&
+						!matching.includes(source) &&
+						!lesser.some((item) => item.path === source.note.path) &&
+						linked.some((target) => isNamedSubstitute(notes, source.note, target)),
+				);
+		const alternatives = [...lesser.map((item) => item.path), ...named.map((source) => source.note.path)];
+		const alternativesLabel = named.length
+			? 'Substitutes'
+			: lesser.length
+				? `Other ${lesser[0]!.type.name}`
+				: undefined;
 		// A named bottle or other stock, else the only source that fits.
 		const namedSource = linked.filter((target) => target.kind === 'bottle' || target.kind === 'ingredient');
 		const used =
@@ -163,7 +196,7 @@ export function classifyLoggingLines(
 		}
 		const own = stocked.filter((path) => !subtypeOf(path));
 		const candidates = [...own, ...[...groups.values()].flat()];
-		const named = linked.filter(
+		const namedTargets = linked.filter(
 			(target) => (target.kind === 'bottle' || target.kind === 'ingredient') && candidates.includes(target.path),
 		);
 		counted.push({
@@ -174,16 +207,16 @@ export function classifyLoggingLines(
 			targets,
 			candidates,
 			alternatives,
-			...(lesser.length ? { alternativesLabel: `Other ${lesser[0]!.type.name}` } : {}),
+			...(alternativesLabel ? { alternativesLabel } : {}),
 			...(groups.size ? { candidateGroups: [...groups].map(([label, paths]) => ({ label, paths })) } : {}),
 			// Nothing in the cabinet stocks this (e.g. fresh juice): default to not subtracting, still adjustable.
-			// Catch-all alternatives are never chosen for you, even when the named bottle is out.
+			// Likely substitutes are never chosen for you, even when the named bottle is out.
 			// A plain type line means a plain bottle: its one own bottle wins over subtype bottles.
 			initialSelection:
 				!matching.length && !alternatives.length
 					? SKIP_LINE
-					: named.length === 1
-						? named[0]!.path
+					: namedTargets.length === 1
+						? namedTargets[0]!.path
 						: own.length === 1
 							? own[0]!
 							: candidates.length === 1

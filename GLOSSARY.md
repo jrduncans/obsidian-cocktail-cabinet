@@ -25,6 +25,9 @@ A specific kind of ingredient, such as rye whiskey, lime juice, or 2:1 demerara 
 **Catch-all type**:
 An ingredient type grouping products without close substitutes, such as Amaro or Specialty Bitters. Its bottles are likely substitutes for each other, offered but not assumed.
 
+**Named substitute**:
+An ingredient type another type lists in `cc-substitutes`, such as Pastis for Absinthe. Its bottles are offered when nothing that fits is in stock, never assumed. One way.
+
 **Subtype**:
 A narrower kind of an ingredient type, such as Bonded Bourbon under Bourbon, linked to its type through `cc-type`. Its bottles fill recipes calling for the type; the type's other bottles are only likely substitutes for it. One level deep.
 

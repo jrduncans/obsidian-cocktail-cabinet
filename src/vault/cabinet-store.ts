@@ -150,6 +150,7 @@ export class CabinetStore {
 						aliases: parseFrontMatterAliases(frontmatter) || [],
 						...writtenAsProperty(kind as NoteKind, frontmatter?.[PROP.writtenAs]),
 						...(kind === 'type' && frontmatter?.[PROP.catchAll] === true ? { catchAll: true } : {}),
+						...(kind === 'type' ? this.substitutes(frontmatter?.[PROP.substitutes], file.path) : {}),
 					},
 				];
 			})
@@ -168,6 +169,15 @@ export class CabinetStore {
 			});
 		}
 		return notes;
+	}
+
+	/** A type's `cc-substitutes` as paths; nothing when it lists none. */
+	private substitutes(value: unknown, sourcePath: string): Pick<CabinetNote, 'substitutes'> {
+		const paths = (Array.isArray(value) ? value : [value]).flatMap((link: unknown) => {
+			const target = typeof link === 'string' ? this.resolve(link, sourcePath) : null;
+			return target ? [target.path] : [];
+		});
+		return paths.length ? { substitutes: paths } : {};
 	}
 
 	resolve(link: string, sourcePath: string): TFile | null {

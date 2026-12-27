@@ -440,7 +440,7 @@ export class LoggingModal extends Modal {
 			for (const path of subtypePaths) group.createEl('option', { value: path, text: nameOf(path) });
 		}
 		if (line.alternatives.length) {
-			// Likely substitutes from a catch-all type, kept apart from what the recipe calls for.
+			// Likely substitutes, kept apart from what the recipe calls for.
 			const group = dropdown.selectEl.createEl('optgroup', {
 				attr: { label: line.alternativesLabel ?? 'Other bottles' },
 			});

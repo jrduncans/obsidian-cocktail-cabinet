@@ -114,6 +114,7 @@ export class EditNoteModal extends CabinetForm {
 				},
 				'Its bottles are likely substitutes, not interchangeable: logging offers them but never picks one for you.',
 			);
+			this.substitutes(properties[PROP.substitutes]);
 		}
 		if (kind === 'type' || kind === 'bottle' || kind === 'ingredient') {
 			this.toggle('Add to shopping list', properties[PROP.shoppingList] === true, (value) => {
@@ -152,6 +153,23 @@ export class EditNoteModal extends CabinetForm {
 			false,
 			this.savedParents(saved, 'type'),
 		);
+	}
+
+	/** Types offered in place of this one when nothing that fits it is in stock. */
+	private substitutes(saved: unknown) {
+		const row = this.choose(
+			'Substitutes (optional)',
+			() => this.plugin.store.notes().filter((note) => note.kind === 'type' && note.path !== this.note.path),
+			(chosen) => {
+				this.edit.substitutes = chosen.map((note) => this.plugin.store.link(note));
+			},
+			true,
+			this.savedParents(saved, 'type'),
+		);
+		row.infoEl.createDiv({
+			cls: 'setting-item-description',
+			text: 'Types to offer when you have none of this one.',
+		});
 	}
 
 	private savedParents(value: unknown, kind: NoteKind): CabinetNote[] {

@@ -13,6 +13,7 @@ export const CATALOG_FIELDS = [
 	'provides',
 	'abvTypical',
 	'catchAll',
+	'substitutes',
 	'sugarWaterRatio',
 ] as const;
 export type CatalogField = (typeof CATALOG_FIELDS)[number];
@@ -26,6 +27,7 @@ export const FIELD_LABELS: Record<CatalogField, string> = {
 	provides: 'Provides',
 	abvTypical: 'Typical ABV',
 	catchAll: 'Catch-all',
+	substitutes: 'Substitutes',
 	sugarWaterRatio: 'Sugar to water ratio',
 };
 
@@ -35,6 +37,7 @@ export const FIELD_PROPERTIES: Partial<Record<CatalogField, readonly string[]>> 
 	provides: [PROP.provides],
 	abvTypical: [PROP.abvTypical],
 	catchAll: [PROP.catchAll],
+	substitutes: [PROP.substitutes],
 	sugarWaterRatio: [PROP.sugarWaterRatio],
 };
 
@@ -67,6 +70,7 @@ export function entryFields(entry: {
 	parent?: string;
 	parentIsType?: boolean;
 	provides?: readonly string[];
+	substitutes?: readonly string[];
 	properties?: Properties;
 }): CatalogFields {
 	const properties = entry.properties ?? {};
@@ -75,6 +79,7 @@ export function entryFields(entry: {
 		preparation: text(entry.method),
 		parent: entry.parentIsType ? subtypeOf(text(entry.parent)) : text(entry.parent),
 		provides: names(entry.provides),
+		substitutes: names(entry.substitutes),
 		abvTypical: number(properties[PROP.abvTypical]),
 		catchAll: properties[PROP.catchAll] === true ? true : null,
 		sugarWaterRatio: text(properties[PROP.sugarWaterRatio]),
@@ -89,20 +94,24 @@ function linkName(value: unknown): string | null {
 	return text(display) ?? text(target?.split('#')[0]?.split('/').at(-1));
 }
 
+/** The display names of one link or a list of them. */
+const linkNames = (value: unknown) => names(Array.isArray(value) ? value.map(linkName) : linkName(value));
+
 /** A note's fields, read as the catalog writes them. */
 export function noteFields(kind: NoteKind, properties: Properties, content: string): CatalogFields {
 	const parentKeys = kind === 'family' ? [PROP.category] : kind === 'type' ? [PROP.type, PROP.family] : [PROP.type];
 	const key = parentKeys.find((item) => linkName(properties[item]));
 	const name = key ? linkName(properties[key]) : null;
 	const parent = kind === 'type' && key === PROP.type ? subtypeOf(name) : name;
-	const provides = Array.isArray(properties[PROP.provides])
-		? names((properties[PROP.provides] as unknown[]).map(linkName))
-		: names(linkName(properties[PROP.provides]));
+	const provides = linkNames(properties[PROP.provides]);
+	const substitutes = properties[PROP.substitutes];
 	return {
 		description: noteDescription(content),
 		preparation: notePreparation(content),
 		parent: kind === 'category' ? null : parent,
 		provides,
+		// An empty list is the user's choice of none, not a value the catalog may fill in.
+		substitutes: Array.isArray(substitutes) && !substitutes.length ? [] : linkNames(substitutes),
 		abvTypical: number(properties[PROP.abvTypical]),
 		catchAll: properties[PROP.catchAll] === true ? true : null,
 		sugarWaterRatio: text(properties[PROP.sugarWaterRatio]),

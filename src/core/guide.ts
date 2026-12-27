@@ -245,6 +245,7 @@ Some substitutions are likely but not certain, so the cabinet suggests them with
 
 - A **catch-all type** (such as Amaro or Specialty Bitters, marked with **Catch-all**) groups bottles that differ. A recipe naming one amaro suggests your other amari as substitutes, and logging lists them separately rather than picking one.
 - A **subtype** line can suggest a bottle of its parent type.
+- A type can name its **Substitutes**: other types to offer when you have none of it. Absinthe starts with Pastis, so a bottle of Pernod is suggested for an absinthe line. It works one way, and you can change or clear the list with **Edit cabinet note**.
 
 ## Related sections
 
@@ -301,7 +302,7 @@ Everything is under \`${root}/\`. A note takes part only when it has a \`${PROP.
 
 - Every cabinet note has \`${PROP.kind}\` and \`${PROP.name}\`, the proper name, which may differ from the filename (\`Vieux Carre.md\` is Vieux Carré). Filenames are plain Latin; don't rename notes to normalize them.
 - Links are path links with the display name: \`[[${root}/Types/Rye Whiskey|Rye Whiskey]]\`. In frontmatter they're quoted strings.
-- One parent per note: \`${PROP.type}\` on a bottle (and on a subtype, naming its type), \`${PROP.family}\` on a type, \`${PROP.category}\` on a family. Other stock lists the types it supplies in \`${PROP.provides}\` (a list).
+- One parent per note: \`${PROP.type}\` on a bottle (and on a subtype, naming its type), \`${PROP.family}\` on a type, \`${PROP.category}\` on a family. Other stock lists the types it supplies in \`${PROP.provides}\` (a list). A type may list substitute types in \`${PROP.substitutes}\`, offered only when nothing that fits it is in stock; change it only when asked.
 - Keep the \`![[${root}/Views/${NAVIGATION_BASE}.base#…]]\` embeds in type, family, category, bottle, and other-stock notes; they render the note's sections.
 - Keep \`${PROP.catalogId}\` on starter notes.
 - Don't remove empty properties.
