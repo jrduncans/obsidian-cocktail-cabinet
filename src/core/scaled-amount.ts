@@ -11,6 +11,12 @@ export function scaledLine(text: string, servings: number): string {
 	if (servings === 1 || !Number.isFinite(servings) || servings <= 0) return text;
 	const { amount, text: wording } = splitSavedLine(text);
 	if (!amount) return `${text} × ${scaledNumber(servings)}`;
+	return `${scaledAmount(amount, servings)} ${wording}`;
+}
+
+/** An amount with every number multiplied; `digits` is how many decimals one without an exact fraction keeps. */
+export function scaledAmount(amount: string, factor: number, digits = 2): string {
+	if (factor === 1 || !Number.isFinite(factor) || factor <= 0) return amount;
 	const scaled = amount.replace(new RegExp(NUMBER, 'g'), (number: string, offset: number) => {
 		const quantity = writtenNumber(number);
 		if (quantity === null) return number;
@@ -18,10 +24,44 @@ export function scaledLine(text: string, servings: number): string {
 		const metric = /^(?:\s*[-–—]\s*[\d.,]+)?\s*(?:ml|millilit|cl|centilit)/i.test(
 			amount.slice(offset + number.length),
 		);
-		return scaledNumber(quantity * servings, !metric);
+		return scaledNumber(quantity * factor, !metric, digits);
 	});
-	return `${pluralUnits(scaled)} ${wording}`;
+	return pluralUnits(scaled);
 }
+
+const RANGE = `${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?`;
+/** An amount given twice: `1 oz (30 ml)`, `1 oz. / 30 ml.`, or `1 oz · about 30 ml`. */
+const RESTATED = new RegExp(
+	`^([^()]*?\\p{L}\\.?)\\s*(?:\\(|[/·])\\s*(?:about|approx\\.?|roughly|[~≈])?\\s*(${RANGE}\\s*\\p{L}[\\p{L}\\s.]*?)\\s*\\)?$`,
+	'iu',
+);
+const OUNCES = /(?:oz|ounces?)\.?$/i;
+const METRIC = /(?:ml|millilit(?:er|re)s?|cl|centilit(?:er|re)s?)\.?$/i;
+const ML = /(?:ml|millilit(?:er|re)s?)\.?$/i;
+
+/** An amount given in two units, only in the reader's: `1 oz` for `1 oz (30 ml)`. One given once stays as written. */
+export function amountInUnit(amount: string, unit: VolumeUnit): string {
+	const restated = amount.match(RESTATED);
+	if (!restated) return amount;
+	const stated = [restated[1]!, restated[2]!];
+	return (stated.find((text) => (unit === 'ml' ? ML : OUNCES).test(text)) ?? stated[0]!).replace(/\.$/, '');
+}
+
+/** The unit an amount is in, for other amounts beside it; the reader's for barspoons and the like. */
+export function amountUnit(amount: string, reader: VolumeUnit): VolumeUnit {
+	return METRIC.test(amount) ? 'ml' : OUNCES.test(amount) ? 'oz' : reader;
+}
+
+/** A range's midpoint, which is what a log pours: `1–2 oz` is `1½ oz`. Anything else is unchanged. */
+export function midpointAmount(amount: string): string {
+	return amount.replace(new RegExp(`(${NUMBER})\\s*[-–—]\\s*(${NUMBER})`), (range, low: string, high: string) => {
+		const [from, to] = [writtenNumber(low), writtenNumber(high)];
+		return from === null || to === null ? range : scaledNumber((from + to) / 2, !METRIC.test(amount));
+	});
+}
+
+/** Whether what's typed is only a number, or a range, to read in the unit it replaces. */
+export const isBareNumber = (text: string) => new RegExp(`^${RANGE}$`).test(text.trim());
 
 const ML_PER_OZ = 29.5735295625;
 
@@ -82,9 +122,9 @@ const CHARACTERS: Record<string, string> = {
 	'7/8': '⅞',
 };
 
-/** A whole number with a fraction character where one is exact (`2¼`), otherwise up to two decimals. */
-function scaledNumber(value: number, fractions = true): string {
-	if (!fractions) return String(Number(value.toFixed(2)));
+/** A whole number with a fraction character where one is exact (`2¼`), otherwise up to `digits` decimals. */
+function scaledNumber(value: number, fractions = true, digits = 2): string {
+	if (!fractions) return String(Number(value.toFixed(digits)));
 	const whole = Math.floor(value + 1e-9);
 	const rest = value - whole;
 	if (rest < 1e-9) return String(whole);
@@ -95,7 +135,7 @@ function scaledNumber(value: number, fractions = true): string {
 			CHARACTERS[`${numerator / gcd(numerator, denominator)}/${denominator / gcd(numerator, denominator)}`];
 		if (character) return `${whole || ''}${character}`;
 	}
-	return String(Number(value.toFixed(2)));
+	return String(Number(value.toFixed(digits)));
 }
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
@@ -114,6 +154,11 @@ const PLURALS: Record<string, string> = {
 	wedge: 'wedges',
 	piece: 'pieces',
 };
+
+/** An amount with its number replaced, keeping its unit: `2 dashes` with `3` is `3 dashes`. */
+export function resizedAmount(amount: string, number: string): string {
+	return pluralUnits(amount.replace(new RegExp(`${NUMBER}(?:\\s*[-–—]\\s*${NUMBER})?`), number));
+}
 
 /** `1 dash` doubled reads `2 dashes`: a singular unit after a number above one takes its plural. */
 function pluralUnits(amount: string): string {

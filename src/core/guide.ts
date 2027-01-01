@@ -178,14 +178,16 @@ On a recipe, **Log this cocktail** (the glass in the note's header) records that
 - A line giving both ounces and mL, such as “1 oz (30 ml)” or “1 oz / 30 ml”, pours the ounces. The **Amounts given in oz and mL** setting can choose mL instead.
 - The stock table shows what each bottle loses and keeps. The open bottle is used first, then a sealed one.
 - Choose the date (today by default) and servings. Logging adds “Made a Daiquiri.” to that day's daily note, using the Daily notes core plugin's settings.
+- What you poured is listed under it: the exact bottles, and any amounts you changed. For shorter notes, set **Ingredients in daily notes** to **Just the cocktail's name**.
 - It records **Last used** on what you poured and **Last made** and **Times made** on the recipe.
 
 **Undo last log**, or **Undo** in the notice after logging, puts back what the last log changed. The last 10 logs are kept.
 
 ## When a pour doesn't go to plan
 
-Tell the log what happened with the ⋯ menu on the ingredient's row. The drink is logged as the recipe says either way; only your stock changes.
+Tell the log what happened on the ingredient's row: edit its amount, or use its ⋯ menu. Unless you change an amount, the drink is logged as the recipe says; only your stock changes.
 
+- **You poured a little more or less.** Edit the amount beside the ingredient; it's for all the servings you're making. Clear it to go back to the recipe's. The recipe stays as it is, so a small tweak doesn't need a riff.
 - **You emptied the bottle.** Select **It's empty now**. It's set to empty, whatever your records said it held.
 - **There's a splash left.** When a pour would leave only a few mL, the row says so and offers **It's empty now**, so you can finish it off instead of putting it back.
 - **Your records say there isn't enough.** The row asks how much is left now. Answer **None, it's empty**, or **Some** with how full it is now (when you had more than your records showed), or **It ran out partway, so I topped up…**.
@@ -330,7 +332,7 @@ To bring a recipe's ingredient lines to the preferred form (cabinet-name link te
 
 When the user made a cocktail, point them to **Log this cocktail** on the recipe note: it subtracts stock and writes the daily-note line. For a drink with no recipe note, **Log a one-off**, or **Riff on this cocktail** when it varies a recipe. Don't edit stock by hand for a logged drink, and don't create a recipe note for a one-off unless asked.
 
-A one-off's daily-note entry is a \`Made a one-off (Name):\` line, optionally ending \`, a riff on\` and a link to the recipe, followed by its ingredients as a list. **Save one-off as recipe** reads that format, so keep it intact.
+A one-off's daily-note entry is a \`Made a one-off (Name):\` line, optionally ending \`, a riff on\` and a link to the recipe, followed by its ingredients as a list. A bottle in parentheses after an ingredient is what was poured for it. **Save one-off as recipe** reads that format, leaving those bottles out, so keep it intact.
 
 ## Adding recipes
 

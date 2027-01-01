@@ -426,9 +426,24 @@
 	padding-block: var(--size-4-1);
 	padding-inline-start: var(--size-4-6);
 }
-/* Log review: a range line's pour, beside its picker. */
-.cocktail-cabinet-log-amount {
-	width: 6em;
+/* Log review: an ingredient's amount, to edit in place; names line up unless an amount is long. */
+.cocktail-cabinet-log-name {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+.cocktail-cabinet-log-name > span {
+	overflow-wrap: break-word;
+}
+.cocktail-cabinet-modal .cocktail-cabinet-log-name > .cocktail-cabinet-log-amount {
+	flex: none;
+	width: calc(var(--cocktail-cabinet-amount-length, 6) * 1ch + 2 * var(--size-4-2) + 2px);
+	padding-inline: var(--size-4-2);
+}
+/* Log review: the daily entry as it'll read, with what was poured on its own lines when listed. */
+.cocktail-cabinet-log-daily .setting-item-description {
+	white-space: pre-line;
+	overflow-wrap: anywhere;
 }
 /* Log review: the recipe's Method and Description, rendered as in the note. */
 .cocktail-cabinet-log-text > :first-child {

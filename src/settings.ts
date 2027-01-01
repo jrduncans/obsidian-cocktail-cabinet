@@ -7,6 +7,7 @@ import { cabinetFolder } from './core/schema';
 import { CUSTOM_VIEWS_FOLDER } from './core/setup';
 import { isLogRecord, KEPT_LOGS } from './core/log-undo';
 import type { LogRecord } from './core/log-undo';
+import type { DetailStyle } from './core/log-details';
 import { DEFAULT_DILUTION, DEFAULT_TOP_ML } from './core/alcohol-estimate';
 import type { Preparation } from './core/alcohol-estimate';
 import { DEFAULT_VOLUME_UNIT } from './core/recipe-amount';
@@ -49,6 +50,8 @@ export interface CocktailCabinetSettings {
 	drinkUnit: 'us' | 'uk';
 	/** Logging adds each drink's alcohol estimate to the daily note: a running total and the drinks on its line. */
 	dailyAlcohol: boolean;
+	/** Whether a log's daily entry lists what was poured, or gives just the cocktail's name. */
+	dailyIngredients: DetailStyle;
 	/** Which stated amount logging and estimates use when a recipe line gives both US fluid ounces and mL. */
 	volumeUnit: VolumeUnit;
 	/** When linking a recipe's wording uses the cabinet name without asking (docs/link-text.md). */
@@ -84,6 +87,7 @@ export const DEFAULT_SETTINGS: CocktailCabinetSettings = {
 	topMl: DEFAULT_TOP_ML,
 	drinkUnit: 'us',
 	dailyAlcohol: false,
+	dailyIngredients: 'list',
 	volumeUnit: DEFAULT_VOLUME_UNIT,
 	linkText: DEFAULT_LINK_TEXT_LEVEL,
 	fractionCharacters: true,
@@ -155,6 +159,7 @@ export function loadSettings(data: unknown): CocktailCabinetSettings {
 	if (positive(saved.topMl, 1000)) settings.topMl = saved.topMl;
 	if (saved.drinkUnit === 'uk') settings.drinkUnit = 'uk';
 	if (saved.dailyAlcohol === true) settings.dailyAlcohol = true;
+	if (saved.dailyIngredients === 'none') settings.dailyIngredients = 'none';
 	if (saved.volumeUnit === 'oz' || saved.volumeUnit === 'ml') settings.volumeUnit = saved.volumeUnit;
 	if (saved.linkText === 'keep' || saved.linkText === 'name' || saved.linkText === 'alias')
 		settings.linkText = saved.linkText;
@@ -303,7 +308,7 @@ export class CocktailCabinetSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Amounts given in oz and mL',
-				desc: 'When a recipe line gives both, as in “1 oz (30 ml)” or “1 oz / 30 ml”, logging, availability, and alcohol estimates use this one. Bottles stay in mL.',
+				desc: 'When a recipe line gives both, as in “1 oz (30 ml)” or “1 oz / 30 ml”, logging, availability, and alcohol estimates use this one. Logging shows only this one. Bottles stay in mL.',
 				render: (setting: Setting) => {
 					setting.addDropdown((dropdown) =>
 						dropdown
@@ -313,6 +318,22 @@ export class CocktailCabinetSettingTab extends PluginSettingTab {
 								this.plugin.settings.volumeUnit = value === 'ml' ? 'ml' : 'oz';
 								await this.plugin.saveSettings();
 								this.plugin.recipes.refresh();
+							}),
+					);
+				},
+			},
+			{ name: 'Logging', heading: true },
+			{
+				name: 'Ingredients in daily notes',
+				desc: 'List what you poured under each drink’s “Made …” line: the exact bottles, and any amounts you changed. Riffs and one-offs also keep what you entered, as in “2 oz Light Rum (Planteray 3 Stars)”. With just the name, they still list their ingredients, as you entered them.',
+				render: (setting: Setting) => {
+					setting.addDropdown((dropdown) =>
+						dropdown
+							.addOptions({ list: 'As a list', none: 'Just the cocktail’s name' })
+							.setValue(this.plugin.settings.dailyIngredients)
+							.onChange(async (value) => {
+								this.plugin.settings.dailyIngredients = value === 'none' ? 'none' : 'list';
+								await this.plugin.saveSettings();
 							}),
 					);
 				},

@@ -215,6 +215,28 @@ Proposed 2026-11-27 and built the same day. Replaced 2026-11-30 by **It's empty 
     - **Only while short.** The choice stays for the review, including after **Edit stock**, but takes what's left only while the source is short; stock edited up to cover the pour is poured as usual. A short bottle with sealed spares (too few to cover it) has them opened and emptied too. A source poured on several lines is finished once, for all of them.
     - **No shopping list offer.** Restock's Out tab already lists an empty source.
 
+### Changing an amount
+
+Drafted 2027-01-01 and revised the same day with the author. A small tweak (¼ oz less lime) meant logging a riff, which doesn't count as making the recipe.
+
+- **Edit it where it's shown.** The amount at the start of each row is a field. The first draft put **Change amount** in the ⋯ menu, which opened a second amount beside the one shown; the author preferred editing the one that's there.
+- **It's what you pour.** The field is for every serving, as the row always was, so 4 oz for two changed to 4½ oz is 2¼ oz each, and changing servings rescales it. A number alone keeps the field's unit (`3/4` over `1 oz` is ¾ oz). Clearing it goes back to the recipe's amount, which is given underneath while yours differs.
+- **What's shown is what's subtracted.** An amount given in two units (`1 oz (30 ml)`) shows only the **Amounts given in oz and mL** one, in rows and detailed entries: the other would be wrong as soon as you changed one. An amount given in one unit stays in it, whatever the setting: showing 45 ml as 1½ oz was tried, and said one thing while subtracting another.
+- **A number alone is in the unit shown**, in a split's parts too, whose amounts are in the line's unit. Parts used to read it as mL even beside ounces.
+- **Any line that starts with an amount.** Lines not subtracted count too, since lime juice and bitters are what's tweaked most. Their amount goes in the daily entry and the estimate, and still isn't subtracted. Not while a line is split: its parts have amounts.
+- **Still the recipe.** It counts as made, and the recipe's note isn't touched.
+
+### What you poured
+
+Drafted and agreed 2027-01-01. The daily entry named only the recipe, so the bottle and any tweak were lost.
+
+- **The daily note records what you poured, unless you turn that off.** The **Ingredients in daily notes** setting is **As a list**, the default, or **Just the cocktail's name**. The author would rather live with long notes than lose what was poured. Every changed amount is then written down without handling of its own; with just the name it changes only stock, and the dialog says it isn't included.
+- **No choice per drink, and nothing between.** The first draft had a dropdown in the log dialog and a one-line form. The dropdown mostly saved a tweak that the default now keeps. One line, only what changed, and only substitutes are all ways to shorten the list; they can join the setting if people ask.
+- **The list is a one-off's.** `Made a [[Recipe]]:` with a list under it is what **Save one-off as recipe** already left, so there's one format, and it still counts as the recipe.
+- **The bottle replaces the link.** Words around it stay (`2 oz London dry [[Beefeater]]`); alternatives come down to the one poured; a split is one item per bottle; a line already naming the bottle, and lines that pour no volume, stay as written. A dash names its bottle when only one bottle fits and it's in stock. Amounts are per serving.
+- **Riffs and one-offs keep what they called for.** No recipe says it, so the bottle goes after the link instead of replacing it: `2 oz [[Light Rum]] ([[Planteray 3 Stars]])`. A line already naming the bottle stays as it is, and a split stays one line: `2 oz [[Gin]] (1½ oz [[Beefeater]], ½ oz [[Plymouth]])`, with the parts' total where they don't add up. **Save one-off as recipe** leaves the parentheses out, so the recipe calls for what you entered, type or bottle. The first draft replaced the link here too, and a saved recipe named exact bottles. A drink with a recipe keeps the shorter form. With just the name, riffs and one-offs still list their ingredients, as entered.
+- **A blank line above each entry**, so entries are separate paragraphs, unless there's one already. **Undo last log** takes out the one it added, except where text written since follows the entry directly.
+
 ### One-off drinks
 
 Agreed on 2026-11-10 and built the same day. Logging needed a recipe note, so a drink made up on the spot meant inventing a name and keeping a file for something not yet worth keeping. That reluctance is likely shared, and an unlogged drink leaves stock wrong.

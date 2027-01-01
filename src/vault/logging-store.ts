@@ -5,6 +5,7 @@ import { classifyLoggingLines } from '../core/logging-lines';
 import type { LoggingLines } from '../core/logging-lines';
 import { dailyAlcoholUpdates, dailyLogLine, dailyLogText } from '../core/logging-daily';
 import type { DailyAlcohol } from '../core/logging-daily';
+import type { LogDetails } from '../core/log-details';
 import type { LoggingPlan } from '../core/logging-plan';
 import { sameStock, stockSnapshot } from '../core/logging-stock';
 import type { StockSource } from '../core/logging-stock';
@@ -148,12 +149,14 @@ export class LoggingStore {
 	/**
 	 * Log a reviewed drink. With `alcohol`, the daily note's alcohol total grows by its mL and the
 	 * “Made …” line (a one-off's header) shows its drinks text; both need the daily entry, so neither happens without it.
+	 * `details` is what was poured, for the daily entry; a one-off's ingredients come from it too.
 	 */
 	async apply(
 		review: LoggingReview,
 		plan: LoggingPlan,
 		addDaily: boolean,
 		alcohol?: DailyAlcohol,
+		details?: LogDetails,
 	): Promise<ApplyLogResult> {
 		if (this.writing) throw new Error('Another cocktail is still being logged.');
 		if (plan.errors.length || plan.unselected) throw new Error('Select what you used and check the amounts.');
@@ -164,7 +167,7 @@ export class LoggingStore {
 			throw new Error('Pick today or an earlier date.');
 		this.writing = true;
 		try {
-			return await this.applyReviewed(review, plan, addDaily, alcohol);
+			return await this.applyReviewed(review, plan, addDaily, alcohol, details);
 		} finally {
 			this.writing = false;
 		}
@@ -175,6 +178,7 @@ export class LoggingStore {
 		plan: LoggingPlan,
 		addDaily: boolean,
 		alcohol?: DailyAlcohol,
+		details?: LogDetails,
 	): Promise<ApplyLogResult> {
 		if (review.recipe && (await this.app.vault.read(this.file(review.recipe.path))) !== review.content) {
 			return {
@@ -255,13 +259,14 @@ export class LoggingStore {
 			}
 		}
 		const missed = await this.recordUse(review.recipe, plan, date, record);
-		const [entry, text] = review.oneOff
+		const oneOff = review.oneOff && { ...review.oneOff, lines: details?.lines ?? review.oneOff.lines };
+		const [entry, text] = oneOff
 			? [
-					oneOffDailyEntry(review.oneOff, plan.servings, alcohol?.text),
-					oneOffDailyText(review.oneOff, plan.servings, alcohol?.text),
+					oneOffDailyEntry(oneOff, plan.servings, alcohol?.text),
+					oneOffDailyText(oneOff, plan.servings, alcohol?.text),
 				]
 			: [
-					dailyLogLine(review.recipe!, plan.servings, alcohol?.text),
+					dailyLogLine(review.recipe!, plan.servings, alcohol?.text, details),
 					dailyLogText(review.recipe!, plan.servings, alcohol?.text),
 				];
 		const usage = missed.length ? ` Couldn’t record last used or times made on ${missed.join(', ')}.` : '';
@@ -269,14 +274,14 @@ export class LoggingStore {
 		if (addDaily) {
 			try {
 				const appended = await this.daily.append(review.daily, review.recipe ?? null, entry);
-				if (appended) record.daily = { path: review.daily.path, entry };
+				if (appended) record.daily = { path: review.daily.path, entry, ...appended };
 				notice = appended ? 'Cocktail logged.' : `Stock updated. Already in the note for ${date}.`;
 				if (appended && alcohol && !(await this.addAlcohol(review.daily.path, alcohol.ml, record)))
 					notice += ' Couldn’t add it to the daily alcohol total.';
 			} catch (error) {
 				const saved = await this.rememberQuietly(record);
 				throw new LoggingWriteError(
-					`Stock updated, but the daily note wasn’t (${(error instanceof Error ? error.message : 'unknown error').replace(/\.$/, '')}). Add “${text}”${review.oneOff ? ' and its ingredients' : ''} yourself${saved ? ', or use Undo last log to put the stock back' : ''}; don’t log again, or the stock is subtracted twice.`,
+					`Stock updated, but the daily note wasn’t (${(error instanceof Error ? error.message : 'unknown error').replace(/\.$/, '')}). Add “${text}”${oneOff || (details && details.style !== 'none') ? ' and its ingredients' : ''} yourself${saved ? ', or use Undo last log to put the stock back' : ''}; don’t log again, or the stock is subtracted twice.`,
 				);
 			}
 		}

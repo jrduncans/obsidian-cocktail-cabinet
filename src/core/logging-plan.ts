@@ -1,5 +1,6 @@
 import { DEFAULT_VOLUME_UNIT, recipeVolumeMl } from './recipe-amount';
 import type { VolumeUnit } from './recipe-amount';
+import { isBareNumber } from './scaled-amount';
 import { PROP } from './schema';
 import { SKIP_LINE } from './logging-lines';
 import type { LoggingLines, SkippedLine } from './logging-lines';
@@ -24,12 +25,11 @@ export interface LoggingPlan extends DrawdownPlan {
 	unselected: number;
 }
 
-/** A part's amount per serving: mL or oz like a recipe, or a bare number as mL. */
+/** An amount per serving as typed: mL or oz like a recipe, or a number alone in `volumeUnit`. */
 export function partAmount(amount: string, volumeUnit: VolumeUnit = DEFAULT_VOLUME_UNIT): { ml: number } | null {
 	const text = amount.trim();
-	const bare = /^\d+(?:[.,]\d+)?$|^[.,]\d+$/.test(text) ? Number(text.replace(',', '.')) : null;
-	const ml = bare ?? recipeVolumeMl(text, volumeUnit);
-	return ml !== null && Number.isFinite(ml) && ml > 0 ? { ml } : null;
+	const ml = recipeVolumeMl(isBareNumber(text) ? `${text} ${volumeUnit}` : text, volumeUnit);
+	return ml === null ? null : { ml };
 }
 
 export function planLogging(
@@ -63,11 +63,17 @@ export function planLogging(
 				continue;
 			}
 			selected.set(source.note.path, source);
+			// Checked even where nothing is subtracted: the daily entry gives this amount.
+			const whole = Array.isArray(choice) ? undefined : amounts.get(line.id);
+			if (whole !== undefined && !partAmount(whole, volumeUnit)) {
+				errors.push(`${source.note.name}: Enter an amount in mL or oz.`);
+				continue;
+			}
 			if (source.fields[PROP.stockTracking] === 'status') {
 				skipped.push({ text: line.text, reason: `${source.note.name} isn’t tracked in mL` });
 				continue;
 			}
-			const typed = Array.isArray(choice) ? part.amount : amounts.get(line.id);
+			const typed = Array.isArray(choice) ? part.amount : whole;
 			if (typed === undefined) {
 				pours.push({ path: source.note.path, ml: line.ml });
 				continue;
