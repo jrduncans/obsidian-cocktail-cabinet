@@ -1,4 +1,5 @@
-import { indefiniteArticle, ONE_OFF_HEADER } from './logging-daily';
+import type { DetailStyle } from './log-details';
+import { indefiniteArticle, ONE_OFF_HEADER, withPoured } from './logging-daily';
 import { wikiLink } from './schema';
 import type { CabinetNote } from './schema';
 import { plainIngredient } from './unlinked-lines';
@@ -51,9 +52,17 @@ export function oneOffDailyEntry(oneOff: OneOff, servings: number, alcohol?: str
 	return `${header(oneOff, servings, riff, alcohol)}:\n${oneOff.lines.map((line) => `- ${line}`).join('\n')}`;
 }
 
-/** The header as a reader sees it, for previews and failure guidance. */
-export function oneOffDailyText(oneOff: OneOff, servings: number, alcohol?: string): string {
-	return `${header(oneOff, servings, oneOff.riffOn?.name, alcohol)}.`;
+/** The entry as a reader sees it, for previews and failure guidance: only the header unless `style` lists what was poured. */
+export function oneOffDailyText(
+	oneOff: OneOff,
+	servings: number,
+	alcohol?: string,
+	style: DetailStyle = 'none',
+): string {
+	return withPoured(header(oneOff, servings, oneOff.riffOn?.name, alcohol), {
+		style,
+		lines: oneOff.lines.map(plainIngredient),
+	});
 }
 
 /** Whether a daily-note line is a one-off's header, still unsaved. */

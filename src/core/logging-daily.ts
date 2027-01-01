@@ -1,5 +1,7 @@
 import { wikiLink } from './schema';
 import type { CabinetNote } from './schema';
+import type { LogDetails } from './log-details';
+import { plainIngredient } from './unlinked-lines';
 
 /** Common silent initials, consonant-sounding vowels, and spoken initialisms. */
 export function indefiniteArticle(name: string): 'a' | 'an' {
@@ -39,18 +41,54 @@ function dailySentence(recipe: CabinetNote, servings: number, display: string, a
 	if (!Number.isFinite(servings) || servings <= 0) throw new Error('Enter more than 0 servings.');
 	const suffix = alcohol ? ` (${alcohol})` : '';
 	return servings === 1
-		? `Made ${indefiniteArticle(recipe.name)} ${display}${suffix}.`
-		: `Made ${servings} servings of ${display}${suffix}.`;
+		? `Made ${indefiniteArticle(recipe.name)} ${display}${suffix}`
+		: `Made ${servings} servings of ${display}${suffix}`;
 }
 
-/** The daily “Made …” line; `alcohol` (“≈ 1.6 drinks”) is added in parentheses when given. */
-export function dailyLogLine(recipe: CabinetNote, servings: number, alcohol?: string): string {
-	return dailySentence(recipe, servings, wikiLink(recipe.path, recipe.name), alcohol);
+/** A daily entry: its sentence, then what was poured as a list under it. */
+export function withPoured(sentence: string, { style, lines }: LogDetails): string {
+	return style === 'none' || !lines.length
+		? `${sentence}.`
+		: `${sentence}:\n${lines.map((line) => `- ${line}`).join('\n')}`;
+}
+
+const NO_DETAILS: LogDetails = { style: 'none', lines: [] };
+
+/**
+ * The daily “Made …” line; `alcohol` (“≈ 1.6 drinks”) is added in parentheses when given, and `details`
+ * adds what was poured.
+ */
+export function dailyLogLine(
+	recipe: CabinetNote,
+	servings: number,
+	alcohol?: string,
+	details: LogDetails = NO_DETAILS,
+): string {
+	return withPoured(dailySentence(recipe, servings, wikiLink(recipe.path, recipe.name), alcohol), details);
 }
 
 /** Readable preview and failure guidance; stored daily entries retain their links. */
-export function dailyLogText(recipe: CabinetNote, servings: number, alcohol?: string): string {
-	return dailySentence(recipe, servings, recipe.name, alcohol);
+export function dailyLogText(
+	recipe: CabinetNote,
+	servings: number,
+	alcohol?: string,
+	details: LogDetails = NO_DETAILS,
+): string {
+	return withPoured(dailySentence(recipe, servings, recipe.name, alcohol), {
+		...details,
+		lines: details.lines.map(plainIngredient),
+	});
+}
+
+/**
+ * A daily note with an entry added at its end, a blank line above it. `spaced` says the blank line was
+ * added here, so undo takes it out too.
+ */
+export function appendDailyEntry(content: string, entry: string): { content: string; spaced: boolean } {
+	const ended = content && !content.endsWith('\n') ? `${content}\n` : content;
+	const last = ended.split('\n').at(-2);
+	const spaced = !!last?.trim();
+	return { content: `${ended}${spaced ? '\n' : ''}${entry}\n`, spaced };
 }
 
 /** The drinks text a daily entry ends with, in parentheses: “≈ 1.6 drinks”, “≥ 1.0 unit”. */
@@ -82,6 +120,12 @@ function linksRecipe(line: string, recipe: CabinetNote, resolve?: (link: string)
 	});
 }
 
+/** A daily line as the plugin writes it above a list of what was poured: the recipe's link, then a colon. */
+const POURED_LINE = new RegExp(
+	String.raw`^Made (?:an?|\d+(?:\.\d+)? servings of) \[\[[^\]]+\]\](?: \(${DRINKS}\))?:\s*$`,
+	'u',
+);
+
 /** A made-cocktail sentence linking the recipe; a riff or a tasting note isn't one. */
 function isLogLine(line: string, recipe: CabinetNote, resolve?: (link: string) => string | null): boolean {
 	return (
@@ -94,5 +138,11 @@ function isLogLine(line: string, recipe: CabinetNote, resolve?: (link: string) =
 
 /** Restrict duplicate matching to made-cocktail sentences, on the same line as the recipe link; a riff isn't the recipe. */
 export function hasDailyLog(content: string, recipe: CabinetNote, resolve?: (link: string) => string | null): boolean {
-	return content.split(/\r?\n/).some((line) => isLogLine(line, recipe, resolve));
+	// Ingredients listed under an entry aren't drinks made, even “house-made [[Falernum]]”.
+	let listing = false;
+	return content.split(/\r?\n/).some((line) => {
+		if (listing && /^\s*[-*+]\s/.test(line)) return false;
+		listing = POURED_LINE.test(line) || ONE_OFF_HEADER.test(line);
+		return isLogLine(line, recipe, resolve);
+	});
 }

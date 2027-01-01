@@ -26,7 +26,8 @@ export interface LogRecord {
 	date: string;
 	servings: number;
 	notes: NoteChange[];
-	daily?: { path: string; entry: string };
+	/** `spaced`: the log also added the blank line above its entry. */
+	daily?: { path: string; entry: string; spaced?: boolean };
 }
 
 /** How many logs are kept for undo. */
@@ -139,13 +140,17 @@ export function applyRestore(restore: NoteRestore, properties: Record<string, un
 	}
 }
 
-/** Remove the last copy of a daily entry (one or more whole lines); null when it isn't there. */
-export function removeDailyEntry(content: string, entry: string): string | null {
+/**
+ * Remove the last copy of a daily entry (one or more whole lines); null when it isn't there. The blank line
+ * a log added above it (`spaced`) goes too, unless text written since follows the entry directly and needs it.
+ */
+export function removeDailyEntry(content: string, entry: string, spaced = false): string | null {
 	const lines = content.split('\n');
 	const wanted = entry.replace(/\n+$/, '').split('\n');
 	for (let start = lines.length - wanted.length; start >= 0; start--) {
 		if (wanted.every((line, index) => lines[start + index]!.replace(/\r$/, '') === line)) {
 			lines.splice(start, wanted.length);
+			if (spaced && start > 0 && !lines[start - 1]!.trim() && !lines[start]?.trim()) lines.splice(start - 1, 1);
 			return lines.join('\n');
 		}
 	}

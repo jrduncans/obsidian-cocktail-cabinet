@@ -1,6 +1,6 @@
 import { moment, normalizePath, TFile, TFolder } from 'obsidian';
 import type { App } from 'obsidian';
-import { hasDailyLog } from '../core/logging-daily';
+import { appendDailyEntry, hasDailyLog } from '../core/logging-daily';
 import type { CabinetNote } from '../core/schema';
 
 /** The part of Obsidian's bundled moment used here, typed locally so it doesn't rest on moment's own types. */
@@ -132,7 +132,12 @@ export class LoggingDaily {
 		}
 	}
 
-	async append(preview: DailyPreview, recipe: CabinetNote | null, line: string): Promise<boolean> {
+	/** Add an entry to the day's note; null when the recipe's entry appeared there since the preview. */
+	async append(
+		preview: DailyPreview,
+		recipe: CabinetNote | null,
+		entry: string,
+	): Promise<{ spaced: boolean } | null> {
 		const instance = this.instance();
 		if (preview.configuration !== JSON.stringify(instance.options)) {
 			throw new Error('The daily note settings changed.');
@@ -140,12 +145,13 @@ export class LoggingDaily {
 		const file = await instance.getDailyNote(dailyDate(preview.date, 'YYYY-MM-DD'));
 		if (!(file instanceof TFile) || file.path !== preview.path)
 			throw new Error('Couldn’t open or create the daily note.');
-		let appended = false;
+		let appended: { spaced: boolean } | null = null;
 		await this.app.vault.process(file, (content) => {
 			if (recipe && !preview.duplicate && hasDailyLog(content, recipe, (link) => this.resolve(link, file.path)))
 				return content;
-			appended = true;
-			return `${content}${content && !content.endsWith('\n') ? '\n' : ''}${line}\n`;
+			const next = appendDailyEntry(content, entry);
+			appended = { spaced: next.spaced };
+			return next.content;
 		});
 		return appended;
 	}

@@ -21,6 +21,7 @@ try {
 		'inert.test',
 		'recipe-draft.test',
 		'logging.test',
+		'log-details.test',
 		'split-parts.test',
 		'subtypes.test',
 		'substitutes.test',

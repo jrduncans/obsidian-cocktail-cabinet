@@ -78,7 +78,7 @@ export class LogUndoStore {
 			try {
 				if (file instanceof TFile) {
 					await this.app.vault.process(file, (content) => {
-						const next = removeDailyEntry(content, entry.entry);
+						const next = removeDailyEntry(content, entry.entry, entry.spaced);
 						removed = next !== null;
 						return next ?? content;
 					});

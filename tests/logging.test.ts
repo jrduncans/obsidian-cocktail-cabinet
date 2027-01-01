@@ -425,7 +425,7 @@ void test('a line giving oz and mL logs the ounces by default and the mL when pr
 		planLogging(
 			lines,
 			[bottle(a), bottle(b)],
-			new Map([[lines.counted[0]!.id, [{ path: a.path, amount: '30' }]]]),
+			new Map([[lines.counted[0]!.id, [{ path: a.path, amount: '30 ml' }]]]),
 			1,
 		).changes[0]!.updates,
 	);
@@ -497,7 +497,7 @@ void test('a split line draws each part from its own source', () => {
 	);
 	assert.deepEqual(
 		split([
-			{ path: b.path, amount: '30' },
+			{ path: b.path, amount: '30 ml' },
 			{ path: c.path, amount: '1 oz' },
 		]).changes.map((change) => change.consumedMl),
 		[30, 29.5735295625],
@@ -691,7 +691,8 @@ void test('a range is counted at its midpoint, and a typed pour replaces it', ()
 	const used = (amounts?: Map<number, string>) =>
 		planLogging(lines, [bottle(a, 100)], selections, 2, 'oz', new Map(), amounts).changes[0]!.consumedMl;
 	assert.equal(used(), 3 * 29.5735295625);
-	assert.equal(used(new Map([[range!.id, '30']])), 60);
+	assert.equal(used(new Map([[range!.id, '30 ml']])), 60);
+	assert.equal(used(new Map([[range!.id, '1']])), 2 * 29.5735295625);
 	const typo = planLogging(lines, [bottle(a, 100)], selections, 1, 'oz', new Map(), new Map([[range!.id, 'x']]));
 	assert.deepEqual(typo.errors, ['First Gin: Enter an amount in mL or oz.']);
 });

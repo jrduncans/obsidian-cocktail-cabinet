@@ -4,6 +4,8 @@ import { dailyLogText } from '../core/logging-daily';
 import type { DailyAlcohol } from '../core/logging-daily';
 import { oneOffDailyText } from '../core/one-off';
 import type { OneOff } from '../core/one-off';
+import { hasAmount, pouredLines, recipeAmount, startingAmount, typedAmount, withAmount } from '../core/log-details';
+import type { LogDetails } from '../core/log-details';
 import { SKIP_LINE } from '../core/logging-lines';
 import type { SkippedLine } from '../core/logging-lines';
 import { ingredientLines, ingredientParts, linkedLinePreview } from '../core/unlinked-lines';
@@ -13,7 +15,9 @@ import { readRecipeSections } from '../core/recipe-sections';
 import { DILUTION_PROP } from '../vault/recipe-sync';
 import { localDate } from '../core/notes';
 import { partAmount, planLogging } from '../core/logging-plan';
-import { splitAmounts, volumeAmount } from '../core/scaled-amount';
+import { fractionAmount, splitSavedLine } from '../core/recipe-amount';
+import type { VolumeUnit } from '../core/recipe-amount';
+import { amountUnit, isBareNumber, scaledAmount, scaledLine, splitAmounts, volumeAmount } from '../core/scaled-amount';
 import type { LinePart, LineSelection } from '../core/logging-plan';
 import { bottleStockText, formatMl, nearlyEmpty, openNowMl } from '../core/logging-stock';
 import { followingAmount, ranOutParts, relinkedAmounts, splitTotal } from '../core/split-parts';
@@ -32,6 +36,7 @@ import { defaultLinkSource, wordingLink } from '../core/link-text';
 import { undoNotice } from './undo-log-modal';
 import { LogChecklist } from './log-checklist';
 import { LogRecipeText } from './log-recipe-text';
+import { renderLogAmount } from './log-amount';
 import { renderBottleNow, showRowMenu } from './log-bottle-now';
 import type { BottleNow } from './log-bottle-now';
 
@@ -65,7 +70,7 @@ export class LoggingModal extends Modal {
 	private partSelects = new Map<number, HTMLSelectElement[]>();
 	/** Two-part splits whose amounts are linked, adding up to the line: **It ran out partway** starts linked. */
 	private linked = new Set<number>();
-	/** A range line's pour per serving as typed, starting at its midpoint. */
+	/** Amounts you changed, per serving, by line. */
 	private amounts = new Map<number, string>();
 	private addDaily = true;
 	private date = localDate();
@@ -79,7 +84,7 @@ export class LoggingModal extends Modal {
 	private applyButton!: ButtonComponent;
 	private dailySetting?: Setting;
 	private dailyToggle?: ToggleComponent;
-	private checklist = new LogChecklist(ingredientLabel);
+	private checklist = new LogChecklist();
 	private recipeText = new LogRecipeText(this.app);
 
 	private recipe?: CabinetNote;
@@ -121,6 +126,8 @@ export class LoggingModal extends Modal {
 				submit: async (typed, source) => {
 					const text = wordingLink(wording, note, source, typed);
 					if (this.closed || this.busy || this.terminal || !this.recipe) return;
+					// Linking changes how the line reads, so its changed amount is carried over by hand.
+					const amount = this.amounts.get(link.line);
 					try {
 						await this.links.linkLine(
 							{ path: this.recipe.path, line: link.line, raw: link.raw, text },
@@ -128,6 +135,7 @@ export class LoggingModal extends Modal {
 						);
 						await this.reload(
 							`Linked ${wording} to ${note.name} in the recipe${text.text === wording ? '' : `, shown as ${text.text}`}.`,
+							amount === undefined ? undefined : { id: link.line, amount },
 						);
 					} catch (error) {
 						await this.reload(error instanceof Error ? error.message : 'Couldn’t link the line.');
@@ -137,11 +145,12 @@ export class LoggingModal extends Modal {
 		});
 	}
 
-	private async reload(notice = '') {
+	private async reload(notice = '', changed?: { id: number; amount: string }) {
 		try {
 			const review = await this.read();
 			if (this.closed || this.busy || this.terminal) return;
 			this.acceptReview(review, false);
+			if (changed && lineTexts(review).has(changed.id)) this.amounts.set(changed.id, changed.amount);
 			this.notice = notice;
 			this.render();
 		} catch (error) {
@@ -176,7 +185,7 @@ export class LoggingModal extends Modal {
 		const old = this.review;
 		this.review = review;
 		// A choice carries over while its line reads the same, so linking another line keeps it.
-		const oldText = new Map(initial ? [] : (old?.lines.counted.map((line) => [line.id, line.text] as const) ?? []));
+		const oldText = initial || !old ? new Map<number, string>() : lineTexts(old);
 		if (initial || !old) this.checklist.reset();
 		else this.checklist.carryOver(lineTexts(old), lineTexts(review));
 		this.selections = new Map(
@@ -191,14 +200,8 @@ export class LoggingModal extends Modal {
 				return path ? [[line.id, path]] : [];
 			}),
 		);
-		const unit = this.plugin.settings.volumeUnit;
-		this.amounts = new Map(
-			review.lines.counted.flatMap((line): [number, string][] => {
-				if (!line.range) return [];
-				const previous = oldText.get(line.id) === line.text ? this.amounts.get(line.id) : undefined;
-				return [[line.id, previous ?? volumeAmount(line.ml, unit)]];
-			}),
-		);
+		const texts = lineTexts(review);
+		for (const id of this.amounts.keys()) if (oldText.get(id) !== texts.get(id)) this.amounts.delete(id);
 		if (initial) this.after.clear();
 		for (const id of this.linked) if (!Array.isArray(this.selections.get(id))) this.linked.delete(id);
 		for (const path of this.after.keys())
@@ -247,9 +250,15 @@ export class LoggingModal extends Modal {
 			// divider only between ingredients.
 			const item = this.contentEl.createDiv({ cls: 'cocktail-cabinet-log-item' });
 			const row = new Setting(item);
-			this.checklist.add(row, line.id ?? 0, line.text, this.servings);
+			const describe = this.describe(row, line);
+			this.checklist.add(
+				row,
+				line.id ?? 0,
+				ingredientLabel(this.shownText(line)),
+				this.servings,
+				this.rowName(row, line, describe),
+			);
 			if (!('ml' in line)) {
-				row.setDesc(`Not subtracted: ${line.reason[0]!.toLowerCase()}${line.reason.slice(1)}`);
 				if (line.link)
 					row.addButton((button) => {
 						button.setButtonText('Link…').onClick((event) => this.linkLine(line, event));
@@ -258,9 +267,7 @@ export class LoggingModal extends Modal {
 				continue;
 			}
 			const choice = this.selections.get(line.id);
-			if (choice === SKIP_LINE) row.setDesc('Not taken from your stock.');
-			else if (!Array.isArray(choice)) {
-				if (line.range) this.addRangeAmount(row, line);
+			if (choice !== SKIP_LINE && !Array.isArray(choice)) {
 				row.addDropdown((dropdown) => {
 					this.addSourceOptions(dropdown, line, choice ?? null);
 					dropdown.setValue(choice ?? '');
@@ -308,7 +315,10 @@ export class LoggingModal extends Modal {
 				void this.changeDate(value);
 			});
 		});
-		this.dailySetting = new Setting(this.contentEl).setName('Add to daily note').addToggle((toggle) =>
+		this.dailySetting = new Setting(this.contentEl)
+			.setName('Add to daily note')
+			.setClass('cocktail-cabinet-log-daily');
+		this.dailySetting.addToggle((toggle) =>
 			(this.dailyToggle = toggle).setValue(this.addDaily).onChange((value) => {
 				if (this.busy || this.terminal) {
 					toggle.setValue(this.addDaily);
@@ -360,7 +370,7 @@ export class LoggingModal extends Modal {
 				choice === SKIP_LINE || Array.isArray(choice)
 					? null
 					: () => {
-							const [one, two] = splitAmounts(this.lineMl(line), this.plugin.settings.volumeUnit);
+							const [one, two] = splitAmounts(this.lineMl(line), this.lineUnit(line));
 							this.selections.set(line.id, [
 								{ path: choice ?? null, amount: one },
 								{ path: null, amount: two },
@@ -392,32 +402,81 @@ export class LoggingModal extends Modal {
 		this.refreshPreview();
 	}
 
-	/** A line's pour per serving: what's typed for a range, else what the recipe says. */
+	/** A line's pour per serving: what's typed, else what the recipe says. */
 	private lineMl(line: CountedLine): number {
 		const typed = this.amounts.get(line.id);
 		return (typed === undefined ? null : partAmount(typed, this.plugin.settings.volumeUnit)?.ml) ?? line.ml;
 	}
 
-	/**
-	 * A range line's pour per serving, before its picker: it starts at the midpoint (`1½ oz` for `1–2 oz`),
-	 * for you to change to what you pour.
-	 */
-	private addRangeAmount(row: Setting, line: CountedLine) {
-		row.setDesc('A range. Amount per serving:');
-		row.addText((input) => {
-			const amount = () => this.amounts.get(line.id) ?? '';
-			input.setPlaceholder('Amount').setValue(amount());
-			input.inputEl.addClass('cocktail-cabinet-log-amount');
-			input.inputEl.setAttribute('aria-label', `${ingredientLabel(line.text)}, amount per serving`);
-			input.onChange((value) => {
-				if (this.busy || this.terminal) {
-					input.setValue(amount());
-					return;
-				}
-				this.amounts.set(line.id, value);
+	/** The unit a line's amount is shown in, which a split's parts are too. */
+	private lineUnit(line: CountedLine): VolumeUnit {
+		const reader = this.plugin.settings.volumeUnit;
+		return amountUnit(this.changed(line) ?? startingAmount(line, reader), reader);
+	}
+
+	/** A line's amount as you changed it, or `null` while it's the recipe's or can't be read as a pour. */
+	private changed(line: CountedLine | SkippedLine): string | null {
+		const amount = line.id === undefined ? undefined : this.amounts.get(line.id);
+		if (amount === undefined) return null;
+		const pours = 'ml' in line && this.selections.get(line.id) !== SKIP_LINE;
+		return pours && !partAmount(amount, this.plugin.settings.volumeUnit) ? null : amount;
+	}
+
+	/** A line per serving as the review shows it: in your unit, with your amount once you change it. */
+	private shownText(line: CountedLine | SkippedLine): string {
+		return withAmount(line.text, this.changed(line) ?? startingAmount(line, this.plugin.settings.volumeUnit));
+	}
+
+	/** Writes a row's name: its amount to edit, or only text where there's none or a split's parts have their own. */
+	private rowName(row: Setting, line: CountedLine | SkippedLine, describe: () => void): (servings: number) => void {
+		const id = line.id;
+		if (id === undefined || !hasAmount(line.text) || Array.isArray(this.selections.get(id)))
+			return (servings) => {
+				row.nameEl.setText(ingredientLabel(scaledLine(this.shownText(line), servings)));
+				describe();
+			};
+		const { volumeUnit, fractionCharacters } = this.plugin.settings;
+		const start = startingAmount(line, volumeUnit);
+		const write = renderLogAmount(row, {
+			wording: ingredientLabel(splitSavedLine(line.text).text),
+			recipe: (servings) => scaledAmount(start, servings),
+			amount: (servings) => scaledAmount(this.amounts.get(id) ?? start, servings),
+			type: (typed) => {
+				if (this.busy || this.terminal) return false;
+				const amount = typedAmount(line, typed, this.servings, volumeUnit, fractionCharacters);
+				if (amount === null) this.amounts.delete(id);
+				else this.amounts.set(id, amount);
+				describe();
 				this.refreshPreview();
-			});
+				return true;
+			},
 		});
+		return (servings) => {
+			write(servings);
+			describe();
+		};
+	}
+
+	/** Writes what's under a row's name: why it isn't subtracted, and the recipe's amount once yours differs. */
+	private describe(row: Setting, line: CountedLine | SkippedLine): () => void {
+		return () => {
+			const choice = line.id === undefined ? undefined : this.selections.get(line.id);
+			const changed = line.id !== undefined && this.amounts.has(line.id);
+			const notes: string[] = [];
+			if (!('ml' in line))
+				// The reason is about the recipe's amount, so it goes once you change it.
+				notes.push(
+					changed
+						? 'Not subtracted.'
+						: `Not subtracted: ${line.reason[0]!.toLowerCase()}${line.reason.slice(1)}.`,
+				);
+			else if (choice === SKIP_LINE) notes.push('Not taken from your stock.');
+			if (changed || ('range' in line && line.range))
+				notes.push(
+					`Recipe: ${scaledAmount(recipeAmount(line, this.plugin.settings.volumeUnit), this.servings)}.`,
+				);
+			row.setDesc(notes.join(' '));
+		};
 	}
 
 	private lineById(id: number): CountedLine | undefined {
@@ -470,7 +529,7 @@ export class LoggingModal extends Modal {
 	 */
 	private renderParts(el: HTMLElement, line: CountedLine, parts: LinePart[]) {
 		const label = ingredientLabel(line.text);
-		const unit = this.plugin.settings.volumeUnit;
+		const unit = this.lineUnit(line);
 		const inputs: TextComponent[] = [];
 		const selects: HTMLSelectElement[] = [];
 		// Two parts get a link beside their amounts: linked, editing either sets the other to the rest.
@@ -516,7 +575,8 @@ export class LoggingModal extends Modal {
 						input.setValue(part.amount);
 						return;
 					}
-					part.amount = value;
+					// A number alone is in the unit the parts are shown in.
+					part.amount = isBareNumber(value) ? `${value.trim()} ${unit}` : value;
 					const follow = followingAmount(this.lineMl(line), parts, index, unit, this.linked.has(line.id));
 					if (follow !== null) {
 						parts[1 - index]!.amount = follow;
@@ -524,6 +584,10 @@ export class LoggingModal extends Modal {
 					}
 					showTotal();
 					this.refreshPreview();
+				});
+				input.inputEl.addEventListener('change', () => {
+					if (this.plugin.settings.fractionCharacters) part.amount = fractionAmount(part.amount.trim());
+					input.setValue(part.amount);
 				});
 			});
 			if (part.path && this.after.get(part.path) === 'empty')
@@ -592,7 +656,7 @@ export class LoggingModal extends Modal {
 		this.after.set(path, 'empty');
 		this.selections.set(
 			line.id,
-			ranOutParts(path, this.lineMl(line), openNowMl(source), this.servings, this.plugin.settings.volumeUnit),
+			ranOutParts(path, this.lineMl(line), openNowMl(source), this.servings, this.lineUnit(line)),
 		);
 		// You filled the jigger to the line, so the parts stay tied to it.
 		this.linked.add(line.id);
@@ -677,22 +741,37 @@ export class LoggingModal extends Modal {
 		if (chosen.length) {
 			new Setting(this.previewEl).setName('Not subtracted').setHeading();
 			const list = this.previewEl.createEl('ul', { cls: 'cocktail-cabinet-log-skipped' });
-			for (const line of chosen) list.createEl('li', { text: `${ingredientLabel(line.text)}: ${line.reason}` });
+			for (const line of chosen) {
+				const counted = review.lines.counted.find((item) => item.text === line.text);
+				const text = counted ? this.shownText(counted) : line.text;
+				list.createEl('li', { text: `${ingredientLabel(text)}: ${line.reason}` });
+			}
 		}
 		if (this.dailySetting) {
 			const valid = Number.isFinite(this.servings) && this.servings > 0;
+			const details = this.poured();
+			const unlisted =
+				!!review.recipe &&
+				details.style === 'none' &&
+				[...review.lines.counted, ...review.lines.skipped].some((line) => this.changed(line) !== null);
 			const desc =
 				review.daily.error ??
 				[
 					valid
 						? review.oneOff
-							? oneOffDailyText(review.oneOff, this.servings, this.dailyAlcohol()?.text)
-							: dailyLogText(review.recipe!, this.servings, this.dailyAlcohol()?.text)
+							? oneOffDailyText(
+									{ ...review.oneOff, lines: details.lines },
+									this.servings,
+									this.dailyAlcohol()?.text,
+									details.style,
+								)
+							: dailyLogText(review.recipe!, this.servings, this.dailyAlcohol()?.text, details)
 						: '',
+					unlisted ? 'Changed amounts aren’t included.' : '',
 					review.daily.duplicate ? `Already in the note for ${review.daily.date}.` : '',
 				]
 					.filter(Boolean)
-					.join(' ');
+					.join(details.style === 'none' ? ' ' : '\n');
 			this.dailySetting.setDesc(desc);
 			this.dailySetting.descEl.toggleClass('cocktail-cabinet-error', !!review.daily.error && this.addDaily);
 		}
@@ -724,7 +803,7 @@ export class LoggingModal extends Modal {
 		this.busy = true;
 		this.refreshPreview();
 		try {
-			const result = await this.logger.apply(review, plan, this.addDaily, this.dailyAlcohol());
+			const result = await this.logger.apply(review, plan, this.addDaily, this.dailyAlcohol(), this.poured());
 			if (result.status === 'applied') {
 				this.terminal = true;
 				if (result.undoable) undoNotice(this.app, this.logger.undo, result.notice);
@@ -744,6 +823,26 @@ export class LoggingModal extends Modal {
 			this.busy = false;
 			if (!this.closed) this.refreshPreview();
 		}
+	}
+
+	/** What the daily entry says was poured: with details, the exact bottles; otherwise only changed amounts. */
+	private poured(): LogDetails {
+		const review = this.review!;
+		const { volumeUnit, fractionCharacters, dailyIngredients } = this.plugin.settings;
+		return {
+			style: dailyIngredients,
+			lines: pouredLines({
+				content: review.content,
+				lines: review.lines,
+				sources: review.sources,
+				selections: this.selections,
+				amounts: this.amounts,
+				unit: volumeUnit,
+				fractions: fractionCharacters,
+				exact: dailyIngredients === 'list',
+				keepCalled: !!review.oneOff,
+			}),
+		};
 	}
 
 	/** The alcohol estimate line for the bottles selected; empty without an estimate. */
@@ -767,19 +866,17 @@ export class LoggingModal extends Modal {
 		if (!review) return null;
 		try {
 			const unit = this.plugin.settings.volumeUnit;
-			const lines = ingredientLines(review.content).flatMap(({ line, text }) => {
+			const all = [...review.lines.counted, ...review.lines.skipped];
+			const lines = ingredientLines(review.content).flatMap(({ line, text: written }) => {
+				// A changed amount counts as what you pour; a range stays a rough midpoint until then.
+				const read = all.find((item) => item.id === line);
+				const changed = read ? this.changed(read) : null;
+				const text = changed === null ? written : withAmount(written, changed);
 				const choice = this.selections.get(line);
 				if (!choice || choice === SKIP_LINE || !review.lines.counted.some((counted) => counted.id === line))
 					return [text];
 				const link = (path: string) => `[[${path.replace(/\.md$/, '')}]]`;
-				if (!Array.isArray(choice)) {
-					// A range counts as the amount you pour once you change it from the midpoint.
-					const counted = review.lines.counted.find((item) => item.id === line);
-					const ml = counted?.range ? this.lineMl(counted) : null;
-					if (counted && ml !== null && Math.abs(ml - counted.ml) > 1e-6)
-						return [`${volumeAmount(ml, unit)} ${link(choice)}`];
-					return [text.replace(/\[\[[^\]]+\]\]/, link(choice))];
-				}
+				if (!Array.isArray(choice)) return [text.replace(/\[\[[^\]]+\]\]/, link(choice))];
 				// A split line counts each part by its amount, from its own bottle.
 				const parts = choice.flatMap((part) => {
 					const amount = partAmount(part.amount, unit);

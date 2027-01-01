@@ -1,6 +1,7 @@
 import { FuzzySuggestModal, Notice } from 'obsidian';
 import type { TFile } from 'obsidian';
 import type CocktailCabinetPlugin from '../main';
+import { calledFor } from '../core/log-details';
 import { findOneOffs, oneOffLabel, replaceOneOffHeader, savedOneOffHeader } from '../core/one-off';
 import type { LoggedOneOff } from '../core/one-off';
 import { wikiLink } from '../core/schema';
@@ -49,7 +50,7 @@ export async function saveOneOff(
 			recipe: {
 				name: oneOff.name,
 				source: '',
-				ingredients: ingredientRows(plugin, oneOff.ingredients, file.path),
+				ingredients: ingredientRows(plugin, oneOff.ingredients.map(calledFor), file.path),
 				method: '',
 				description: riffOn ? `A riff on ${wikiLink(riffOn.path, riffOn.name)}.` : '',
 				tastingNotes: '',

@@ -43,7 +43,7 @@ export interface LoggingLines {
 }
 
 /** Stocked in mL, or tracked by status as Have or Low. */
-const inStock = (source: StockSource) =>
+export const inStock = (source: StockSource) =>
 	isStocked(source) ||
 	(source.fields[PROP.stockTracking] === 'status' &&
 		['Have', 'Low'].includes(String(source.fields[PROP.availability])));

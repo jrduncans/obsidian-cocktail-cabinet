@@ -1,5 +1,4 @@
 import type { Setting } from 'obsidian';
-import { scaledLine } from '../core/scaled-amount';
 
 /**
  * Ticks on the log review's ingredient rows, to keep your place while making the drink. They're only a
@@ -7,9 +6,8 @@ import { scaledLine } from '../core/scaled-amount';
  */
 export class LogChecklist {
 	private checked = new Set<number>();
-	private rows = new Map<number, { nameEl: HTMLElement; text: string }>();
-
-	constructor(private label: (text: string) => string) {}
+	/** Writes each row's name for a number of servings. */
+	private names: ((servings: number) => void)[] = [];
 
 	/** After the recipe is read again, keep the ticks on lines that still read the same. */
 	carryOver(before: ReadonlyMap<number, string>, after: ReadonlyMap<number, string>) {
@@ -22,14 +20,14 @@ export class LogChecklist {
 
 	/** Start a redraw: rows from the last one are gone. */
 	clearRows() {
-		this.rows.clear();
+		this.names = [];
 	}
 
-	/** Give a row its tick and its amount for `servings`. */
-	add(row: Setting, id: number, text: string, servings: number) {
+	/** Give a row its tick, and its name for `servings`. */
+	add(row: Setting, id: number, label: string, servings: number, name: (servings: number) => void) {
 		const box = createEl('input', { type: 'checkbox', cls: 'cocktail-cabinet-log-check' });
 		box.checked = this.checked.has(id);
-		box.setAttribute('aria-label', `Done: ${this.label(text)}`);
+		box.setAttribute('aria-label', `Done: ${label}`);
 		row.setClass('cocktail-cabinet-log-row');
 		// Inside the name's block, so it stays beside the name where phones stack a row's picker below it.
 		row.infoEl.prepend(box);
@@ -42,15 +40,15 @@ export class LogChecklist {
 		});
 		// The ingredient's name ticks it too, a bigger target while pouring.
 		row.infoEl.addEventListener('click', (event) => {
-			if (event.target === box) return;
+			if (event.targetNode?.instanceOf(HTMLInputElement)) return;
 			box.checked = !box.checked;
 			box.dispatchEvent(new Event('change'));
 		});
-		this.rows.set(id, { nameEl: row.nameEl, text });
-		row.nameEl.setText(this.label(scaledLine(text, servings)));
+		this.names.push(name);
+		name(servings);
 	}
 
 	setServings(servings: number) {
-		for (const { nameEl, text } of this.rows.values()) nameEl.setText(this.label(scaledLine(text, servings)));
+		for (const name of this.names) name(servings);
 	}
 }

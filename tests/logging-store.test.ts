@@ -553,7 +553,35 @@ void test('a one-off header carries its drinks, and its alcohol adds to the dail
 	await f.logger.apply(review, plan, true, { ml: 8, text: '≈ 0.5 drinks' });
 	assert.equal(
 		f.contents.get(f.dailyPath),
-		'# Day\nMade a one-off (Rye thing) (≈ 0.5 drinks):\n- 20 ml [[Test A]]\n',
+		'# Day\n\nMade a one-off (Rye thing) (≈ 0.5 drinks):\n- 20 ml [[Test A]]\n',
 	);
 	assert.deepEqual(f.dailyProperties, { 'cc-alcohol-ml': 8 });
+});
+void test('each entry gets a blank line above it, and undo takes back only the one it added', async () => {
+	const f = undoable(fixture());
+	f.contents.set(f.dailyPath, '# Day\nWent out.');
+	for (let round = 0; round < 2; round++) {
+		const { review, plan } = await ready(f);
+		await f.logger.apply(review, plan, true);
+	}
+	const made = 'Made a [[Cocktails/Recipes/Test drink|Test drink]].';
+	assert.equal(f.contents.get(f.dailyPath), `# Day\nWent out.\n\n${made}\n\n${made}\n`);
+	await f.logger.undo.undo((await f.logger.undo.preview())!);
+	assert.equal(f.contents.get(f.dailyPath), `# Day\nWent out.\n\n${made}\n`);
+});
+void test('what was poured goes in the daily entry, and undo removes all of it', async () => {
+	const f = undoable(fixture());
+	f.contents.set(f.dailyPath, '# Day\n');
+	const { review, plan } = await ready(f);
+	await f.logger.apply(review, plan, true, undefined, {
+		style: 'list',
+		lines: ['25 ml [[Test A]]', '10 ml [[Test B]]'],
+	});
+	assert.equal(
+		f.contents.get(f.dailyPath),
+		'# Day\n\nMade a [[Cocktails/Recipes/Test drink|Test drink]]:\n- 25 ml [[Test A]]\n- 10 ml [[Test B]]\n',
+	);
+	assert.equal((await f.logger.review(f.recipe)).daily.duplicate, true);
+	await f.logger.undo.undo((await f.logger.undo.preview())!);
+	assert.equal(f.contents.get(f.dailyPath), '# Day\n');
 });
