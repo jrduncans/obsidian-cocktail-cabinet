@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calledFor, pouredLines, startingAmount, typedAmount, withAmount } from '../src/core/log-details';
+import { calledFor, pouredLines, startingAmount, takesAmount, typedAmount, withAmount } from '../src/core/log-details';
+import { readLine } from '../src/core/line-reading';
 import { appendDailyEntry, dailyLogLine, dailyLogText, hasDailyLog } from '../src/core/logging-daily';
-import { classifyLoggingLines, SKIP_LINE } from '../src/core/logging-lines';
+import { classifyLoggingLines, SKIP_LINE, withTopUps } from '../src/core/logging-lines';
 import { partAmount, planLogging } from '../src/core/logging-plan';
 import type { LineSelection } from '../src/core/logging-plan';
 import { removeDailyEntry } from '../src/core/log-undo';
@@ -44,12 +45,13 @@ function poured(
 	const read = classifyLoggingLines(content, notes, sources, resolve);
 	const at = <T>(values: Record<number, T>) =>
 		new Map(Object.entries(values).map(([index, value]) => [Number(index) + 1, value]));
+	const amounts = at(typed);
 	return pouredLines({
 		content,
-		lines: read,
+		lines: withTopUps(read, amounts),
 		sources,
 		selections: at(choices),
-		amounts: at(typed),
+		amounts,
 		unit: 'oz',
 		exact,
 		keepCalled,
@@ -117,6 +119,82 @@ void test('detailed entries give two-unit amounts only in your unit, rounded', (
 void test('a changed amount replaces the recipe’s, with any restated volume', () => {
 	assert.equal(withAmount('1 oz. / 30 ml. [[Gin]], chilled', '1¼ oz'), '1¼ oz [[Gin]], chilled');
 	assert.equal(withAmount('Orange peel', '1 oz'), 'Orange peel');
+});
+
+void test('a top’s amount goes where a recipe would say it, and reads back as that pour', () => {
+	const given: [string, string][] = [
+		['Top with [[Prosecco]]', 'Top with 3 oz [[Prosecco]]'],
+		['Top with chilled [[Prosecco]], gently', 'Top with 3 oz chilled [[Prosecco]], gently'],
+		['Top up with soda', 'Top up with 3 oz soda'],
+		['Fill the glass with [[Soda]]', 'Fill the glass with 3 oz [[Soda]]'],
+		['Top: [[Soda]]', 'Top: 3 oz [[Soda]]'],
+		['Top [[Soda]]', 'Top 3 oz [[Soda]]'],
+		['[[Prosecco]], to top', '3 oz [[Prosecco]], to top'],
+		['[[Soda|Top with soda]]', '3 oz [[Soda|Top with soda]]'],
+		['Top with a splash of [[Soda]]', 'Top with 3 oz [[Soda]]'],
+		['Top with cream of coconut', 'Top with 3 oz cream of coconut'],
+		// One that gives an amount has it replaced, as a split's parts need.
+		['Top with 2 oz (60 ml) [[Soda]]', 'Top with 3 oz [[Soda]]'],
+		['[[Soda]], top with 2 oz', '[[Soda]], top with 3 oz'],
+	];
+	for (const [line, expected] of given) {
+		assert.equal(withAmount(line, '3 oz'), expected);
+		assert.equal(readLine(expected).ml, 3 * 29.5735295625);
+	}
+	assert.equal(withAmount('Top with [[Prosecco]]', ''), 'Top with [[Prosecco]]');
+	for (const amount of [
+		'.5 oz',
+		'2⁄3 oz',
+		'1 ½ oz',
+		'3 fl oz',
+		'2 tbsp',
+		'1 barspoon',
+		'90 millilitres',
+		'1 heaping oz',
+	])
+		assert.equal(readLine(withAmount('Top with [[Prosecco]]', amount)).ml, partAmount(amount)!.ml, amount);
+});
+
+void test('a top’s field starts blank, and a number alone is in your unit', () => {
+	const line = { text: 'Top with [[Gin]]' };
+	assert.equal(takesAmount(line.text), true);
+	assert.equal(takesAmount('Splash of [[Gin]]'), false);
+	assert.equal(startingAmount(line, 'oz'), '');
+	assert.equal(typedAmount(line, '', 1, 'oz'), null);
+	assert.equal(typedAmount(line, '3', 1, 'oz'), '3 oz');
+	assert.equal(typedAmount(line, '90', 1, 'ml'), '90 ml');
+	assert.equal(typedAmount(line, '3', 2, 'oz'), '1½ oz');
+	assert.equal(typedAmount(line, '90 ml', 1, 'oz'), '90 ml');
+});
+
+void test('a top with an amount names its bottle, splits, and keeps its wording', () => {
+	const top = ['Top with [[Gin]]'];
+	const split = {
+		0: [
+			{ path: beefeater.path, amount: '2 oz' },
+			{ path: plymouth.path, amount: '1 oz' },
+		],
+	};
+	assert.deepEqual(poured(top, { 0: beefeater.path }, { 0: '3 oz' }), [
+		'Top with 3 oz [[Cocktails/bottle/Beefeater|Beefeater]]',
+	]);
+	assert.deepEqual(poured(['Top with [[Gin]] or [[Rye]]'], { 0: overholt.path }, { 0: '3 oz' }), [
+		'Top with 3 oz [[Cocktails/bottle/Old Overholt|Old Overholt]]',
+	]);
+	assert.deepEqual(poured(top, split, { 0: '3 oz' }), [
+		'Top with 2 oz [[Cocktails/bottle/Beefeater|Beefeater]]',
+		'Top with 1 oz [[Cocktails/bottle/Plymouth|Plymouth]]',
+	]);
+	const oneOff = poured(top, { 0: beefeater.path }, { 0: '3 oz' }, true, true);
+	assert.deepEqual(oneOff, ['Top with 3 oz [[Gin]] ([[Cocktails/bottle/Beefeater|Beefeater]])']);
+	assert.equal(calledFor(oneOff[0]!), 'Top with 3 oz [[Gin]]');
+	assert.deepEqual(poured(top, split, { 0: '3 oz' }, true, true), [
+		'Top with 3 oz [[Gin]] (2 oz [[Cocktails/bottle/Beefeater|Beefeater]], 1 oz [[Cocktails/bottle/Plymouth|Plymouth]])',
+	]);
+	assert.deepEqual(poured(top, {}, { 0: '3 oz' }, false), ['Top with 3 oz [[Gin]]']);
+	// Blank, a choice waiting for an amount isn't what was poured.
+	assert.deepEqual(poured(top, { 0: beefeater.path }), top);
+	assert.deepEqual(poured(top, split), top);
 });
 
 void test('exact details name the bottle poured and keep the words around it', () => {

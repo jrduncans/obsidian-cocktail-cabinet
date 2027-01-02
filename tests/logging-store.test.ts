@@ -4,6 +4,7 @@ import type { App } from 'obsidian';
 import { moment, TFile, TFolder } from './obsidian-stub';
 import { CabinetStore } from '../src/vault/cabinet-store';
 import { LoggingStore, LoggingWriteError } from '../src/vault/logging-store';
+import { withTopUps } from '../src/core/logging-lines';
 import { planLogging } from '../src/core/logging-plan';
 import { PROP } from '../src/core/schema';
 import type { CabinetNote } from '../src/core/schema';
@@ -583,5 +584,32 @@ void test('what was poured goes in the daily entry, and undo removes all of it',
 	);
 	assert.equal((await f.logger.review(f.recipe)).daily.duplicate, true);
 	await f.logger.undo.undo((await f.logger.undo.preview())!);
+	assert.equal(f.contents.get(f.dailyPath), '# Day\n');
+});
+
+void test('a one-off’s top with an amount is subtracted, and undo puts it back', async () => {
+	const f = undoable(fixture());
+	f.contents.set(f.dailyPath, '# Day\n');
+	const before = structuredClone(f.properties.get(f.a.path)!);
+	const review = await f.logger.reviewOneOff({ name: '', lines: ['Top with [[Test A]]', 'Top with soda'] });
+	const amounts = new Map([
+		[1, '30 ml'],
+		[2, '60 ml'],
+	]);
+	const lines = withTopUps(review.lines, amounts);
+	// A one-off has no note to link lines in.
+	assert.ok(lines.skipped.every((line) => !line.link));
+	const plan = planLogging(lines, review.sources, new Map([[1, f.a.path]]), 1, 'oz', new Map(), amounts);
+	await f.logger.apply(review, plan, true, undefined, {
+		style: 'list',
+		lines: ['Top with 30 ml [[Test A]]', 'Top with 60 ml soda'],
+	});
+	assert.equal(f.properties.get(f.a.path)![PROP.open], 50);
+	assert.equal(
+		f.contents.get(f.dailyPath),
+		'# Day\n\nMade a one-off:\n- Top with 30 ml [[Test A]]\n- Top with 60 ml soda\n',
+	);
+	await f.logger.undo.undo((await f.logger.undo.preview())!);
+	assert.deepEqual(f.properties.get(f.a.path), before);
 	assert.equal(f.contents.get(f.dailyPath), '# Day\n');
 });

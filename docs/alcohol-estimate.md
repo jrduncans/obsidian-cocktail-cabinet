@@ -29,15 +29,15 @@ A **Lower alcohol** view sorts by alcohol first, with ABV beside it. Dilution ch
 
 One reader (`src/core/line-reading.ts`) turns a line into a volume for the estimate, logging, and availability; how each uses it is in the [cabinet design](cabinet-design.md#ranges-dashes-and-top-ups). The estimate reads:
 
-| Line                                     | Volume                                                      | Notes                                                                                                                             |
-| ---------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Measured (oz, mL, cL, barspoon, …)       | As parsed                                                   | In `2 oz (60 ml)` or `2 oz / 60 ml`, the `volumeUnit` setting picks the amount (ounces by default), as in logging.                |
-| Dash or drop                             | A dash is assumed at about 0.9 mL (1/32 oz); a drop 0.05 mL | Negligible alcohol, but bitters are 35–45%, so they're counted rather than dropped.                                               |
-| Qualified (`scant 1 oz`, `1 heaping oz`) | The stated amount                                           | Read the same way in logging and availability (2026-12-03). The qualifier changes the pour slightly, so the basis doesn't change. |
-| Range (`1–2 oz`)                         | Midpoint                                                    | Marks the estimate Rough. Logging subtracts the midpoint or the amount you type; availability checks the low end (2026-12-03).    |
-| Top or fill                              | An assumed pour, a setting (60 mL to start)                 | Marks the estimate Rough. Decided over bounds, which were harder to read.                                                         |
-| Rinse, spritz, mist, peel oil, garnish   | 0                                                           | Too small to matter.                                                                                                              |
-| Several links on one line (alternatives) | First link's ABV                                            | Alternatives are usually close; flagged when their ABVs differ by more than 5 points.                                             |
+| Line                                     | Volume                                                      | Notes                                                                                                                                                                             |
+| ---------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Measured (oz, mL, cL, barspoon, …)       | As parsed                                                   | In `2 oz (60 ml)` or `2 oz / 60 ml`, the `volumeUnit` setting picks the amount (ounces by default), as in logging.                                                                |
+| Dash or drop                             | A dash is assumed at about 0.9 mL (1/32 oz); a drop 0.05 mL | Negligible alcohol, but bitters are 35–45%, so they're counted rather than dropped.                                                                                               |
+| Qualified (`scant 1 oz`, `1 heaping oz`) | The stated amount                                           | Read the same way in logging and availability (2026-12-03). The qualifier changes the pour slightly, so the basis doesn't change.                                                 |
+| Range (`1–2 oz`)                         | Midpoint                                                    | Marks the estimate Rough. Logging subtracts the midpoint or the amount you type; availability checks the low end (2026-12-03).                                                    |
+| Top or fill                              | An assumed pour, a setting (60 mL to start)                 | Marks the estimate Rough. Decided over bounds, which were harder to read. An amount entered while logging replaces it ([entering a top-up](cabinet-design.md#entering-a-top-up)). |
+| Rinse, spritz, mist, peel oil, garnish   | 0                                                           | Too small to matter.                                                                                                                                                              |
+| Several links on one line (alternatives) | First link's ABV                                            | Alternatives are usually close; flagged when their ABVs differ by more than 5 points.                                                                                             |
 
 ## Where each line's ABV comes from
 
@@ -73,7 +73,7 @@ There is no method property, so the estimate picks the preparation:
 - The Method text decides when it says: the first of shake, stir, blend, or build it mentions. A “flash blend” counts as shaken, since it's a quick spin with a little crushed ice, not a frozen drink.
 - Otherwise a recipe with juice, dairy, or egg counts as shaken, and others as stirred.
 - An optional `cc-dilution` on a recipe (a fraction, set in **Edit cabinet note**) replaces the assumed percentage, as BevNap allows.
-- An assumed top adds its own volume after dilution.
+- An assumed top adds its own volume after dilution, and so does one whose amount you enter while logging.
 
 ## Saying how sure it is
 

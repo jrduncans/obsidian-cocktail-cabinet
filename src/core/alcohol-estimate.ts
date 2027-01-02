@@ -198,6 +198,8 @@ export interface EstimateInput {
 	method: string;
 	/** A recipe's `cc-dilution`, replacing the assumed percentage. */
 	dilution?: unknown;
+	/** Indexes of lines topped up with an amount entered while logging, added after dilution as an assumed top is. */
+	topped?: ReadonlySet<number>;
 	/** The resolved link for a target; null when it doesn't resolve. */
 	link: (target: string) => LinkInfo | null;
 	settings?: EstimateSettings;
@@ -217,7 +219,7 @@ export function estimateAlcohol(input: EstimateInput): Estimate {
 	let past = false;
 	const missing = new Map<string, Missing>();
 	const miss = (item: Missing) => missing.set('link' in item ? `link:${item.link}` : `line:${item.line}`, item);
-	for (const line of input.lines) {
+	for (const [index, line] of input.lines.entries()) {
 		const targets = [...line.matchAll(LINK)].map((match) => linkTarget(match[1]!));
 		const links = targets.map((target) => input.link(target));
 		for (const link of links) link?.facts.forEach((fact) => facts.add(fact));
@@ -237,7 +239,7 @@ export function estimateAlcohol(input: EstimateInput): Estimate {
 			}
 			continue;
 		}
-		if (shape === 'top') tops += ml!;
+		if (shape === 'top' || input.topped?.has(index)) tops += ml!;
 		else pour += ml!;
 		if (shape === 'range' || shape === 'top') rough = true;
 		if (abv === null) {

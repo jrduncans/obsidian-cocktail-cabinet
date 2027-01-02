@@ -196,6 +196,25 @@ void test('a top without an amount assumes a pour, added after dilution; a state
 	assert.equal(wine.basis, 'typical');
 });
 
+void test('a top’s amount entered while logging replaces the assumed pour, still after dilution', () => {
+	const estimate = (top: string, topped?: ReadonlySet<number>) =>
+		estimateAlcohol({
+			lines: ['30 ml [[Gin]]', top],
+			method: 'Shake.',
+			link,
+			topped,
+			settings: { ...DEFAULT_ESTIMATE_SETTINGS, topMl: 60 },
+		});
+	const assumed = estimate('Top with [[Champagne]]');
+	const same = estimate('Top with 60 ml [[Champagne]]', new Set([1]));
+	close(same.volumeMl, assumed.volumeMl);
+	close(same.alcoholMl, assumed.alcoholMl);
+	assert.equal(assumed.basis, 'rough');
+	assert.equal(same.basis, 'typical');
+	const more = estimate('Top with 90 ml [[Champagne]]', new Set([1]));
+	close(more.volumeMl, assumed.volumeMl + 30);
+});
+
 void test('the basis says how sure it is, and non-alcoholic lines never lower it', () => {
 	const basis = (lines: string[]) => estimateAlcohol({ lines, method: 'Shake.', link }).basis;
 	assert.equal(basis(['2 oz [[Rum]]', '1 oz [[Lime]]']), 'exact');

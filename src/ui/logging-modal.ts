@@ -4,10 +4,11 @@ import { dailyLogText } from '../core/logging-daily';
 import type { DailyAlcohol } from '../core/logging-daily';
 import { oneOffDailyText } from '../core/one-off';
 import type { OneOff } from '../core/one-off';
-import { hasAmount, pouredLines, recipeAmount, startingAmount, typedAmount, withAmount } from '../core/log-details';
+import { pouredLines, recipeAmount, startingAmount, takesAmount, typedAmount, withAmount } from '../core/log-details';
 import type { LogDetails } from '../core/log-details';
-import { SKIP_LINE } from '../core/logging-lines';
-import type { SkippedLine } from '../core/logging-lines';
+import { isTopUp } from '../core/line-reading';
+import { SKIP_LINE, withTopUps } from '../core/logging-lines';
+import type { LoggingLines, SkippedLine } from '../core/logging-lines';
 import { ingredientLines, ingredientParts, linkedLinePreview } from '../core/unlinked-lines';
 import { drinksText, estimateText } from '../core/alcohol-estimate';
 import type { Estimate } from '../core/alcohol-estimate';
@@ -188,8 +189,10 @@ export class LoggingModal extends Modal {
 		const oldText = initial || !old ? new Map<number, string>() : lineTexts(old);
 		if (initial || !old) this.checklist.reset();
 		else this.checklist.carryOver(lineTexts(old), lineTexts(review));
+		// A top's choice is ready for when you enter its amount.
+		const tops = review.lines.skipped.flatMap(({ measured }) => (measured && 'ml' in measured ? [measured] : []));
 		this.selections = new Map(
-			review.lines.counted.flatMap((line): [number, LineSelection][] => {
+			[...review.lines.counted, ...tops].flatMap((line): [number, LineSelection][] => {
 				const previous = oldText.get(line.id) === line.text ? this.selections.get(line.id) : undefined;
 				const exists = (path: string | null) =>
 					!path || review.sources.some((source) => source.note.path === path);
@@ -243,63 +246,22 @@ export class LoggingModal extends Modal {
 		this.checklist.clearRows();
 		this.rowNotes.clear();
 		this.partSelects.clear();
-		const lines = [...review.lines.counted, ...review.lines.skipped].sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+		const read = this.lines();
+		const lines = [...read.counted, ...read.skipped].sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
 		if (lines.length) new Setting(this.contentEl).setName('Ingredients').setHeading();
 		for (const line of lines) {
 			// One block per ingredient: its row, any split parts, and what's said about its bottle, with a
 			// divider only between ingredients.
 			const item = this.contentEl.createDiv({ cls: 'cocktail-cabinet-log-item' });
 			const row = new Setting(item);
-			const describe = this.describe(row, line);
 			this.checklist.add(
 				row,
 				line.id ?? 0,
 				ingredientLabel(this.shownText(line)),
 				this.servings,
-				this.rowName(row, line, describe),
+				this.rowName(item, row, line),
 			);
-			if (!('ml' in line)) {
-				if (line.link)
-					row.addButton((button) => {
-						button.setButtonText('Link…').onClick((event) => this.linkLine(line, event));
-						button.buttonEl.setAttribute('aria-label', `Link ${ingredientLabel(line.text)}`);
-					});
-				continue;
-			}
-			const choice = this.selections.get(line.id);
-			if (choice !== SKIP_LINE && !Array.isArray(choice)) {
-				row.addDropdown((dropdown) => {
-					this.addSourceOptions(dropdown, line, choice ?? null);
-					dropdown.setValue(choice ?? '');
-					dropdown.selectEl.setAttribute('aria-label', ingredientLabel(line.text));
-					dropdown.onChange((path) => {
-						if (this.busy || this.terminal) {
-							dropdown.setValue(choice ?? '');
-							return;
-						}
-						if (path === OTHER) {
-							dropdown.setValue(choice ?? '');
-							this.pickOther((note) => {
-								this.selections.set(line.id, note.path);
-								this.render();
-							});
-							return;
-						}
-						if (path) this.selections.set(line.id, path);
-						else this.selections.delete(line.id);
-						this.refreshPreview();
-					});
-				});
-			}
-			row.addExtraButton((button) => {
-				button
-					.setIcon('more-horizontal')
-					.setTooltip('More')
-					.onClick(() => this.rowMenu(button.extraSettingsEl, line));
-				button.extraSettingsEl.setAttribute('aria-label', `More: ${ingredientLabel(line.text)}`);
-			});
-			if (Array.isArray(choice)) this.renderParts(item, line, choice);
-			this.rowNotes.set(line.id, item.createDiv({ cls: 'cocktail-cabinet-log-note' }));
+			this.renderSource(item, row, line);
 		}
 		if (review.recipe) this.recipeText.render(this.contentEl, review.content, review.recipe.path);
 		this.previewEl = this.contentEl.createDiv();
@@ -352,6 +314,58 @@ export class LoggingModal extends Modal {
 		this.refreshPreview();
 	}
 
+	/**
+	 * What a row has beside and under its name: the source poured, its menu, any split parts, and what's said
+	 * about the bottle. Drawn again when a top gains or loses its amount, leaving the field you're typing in alone.
+	 */
+	private renderSource(item: HTMLElement, row: Setting, line: CountedLine | SkippedLine) {
+		row.clear();
+		while (row.settingEl.nextSibling) row.settingEl.nextSibling.remove();
+		if (line.id !== undefined) this.rowNotes.delete(line.id);
+		if (!('ml' in line)) {
+			if (line.link)
+				row.addButton((button) => {
+					button.setButtonText('Link…').onClick((event) => this.linkLine(line, event));
+					button.buttonEl.setAttribute('aria-label', `Link ${ingredientLabel(line.text)}`);
+				});
+			return;
+		}
+		const choice = this.selections.get(line.id);
+		if (choice !== SKIP_LINE && !Array.isArray(choice)) {
+			row.addDropdown((dropdown) => {
+				this.addSourceOptions(dropdown, line, choice ?? null);
+				dropdown.setValue(choice ?? '');
+				dropdown.selectEl.setAttribute('aria-label', ingredientLabel(line.text));
+				dropdown.onChange((path) => {
+					if (this.busy || this.terminal) {
+						dropdown.setValue(choice ?? '');
+						return;
+					}
+					if (path === OTHER) {
+						dropdown.setValue(choice ?? '');
+						this.pickOther((note) => {
+							this.selections.set(line.id, note.path);
+							this.render();
+						});
+						return;
+					}
+					if (path) this.selections.set(line.id, path);
+					else this.selections.delete(line.id);
+					this.refreshPreview();
+				});
+			});
+		}
+		row.addExtraButton((button) => {
+			button
+				.setIcon('more-horizontal')
+				.setTooltip('More')
+				.onClick(() => this.rowMenu(button.extraSettingsEl, line));
+			button.extraSettingsEl.setAttribute('aria-label', `More: ${ingredientLabel(line.text)}`);
+		});
+		if (Array.isArray(choice)) this.renderParts(item, line, choice);
+		this.rowNotes.set(line.id, item.createDiv({ cls: 'cocktail-cabinet-log-note' }));
+	}
+
 	/** The row's ⋯ menu: split or skip the line, and say a bottle it pours from is empty now. */
 	private rowMenu(anchor: HTMLElement, line: CountedLine) {
 		if (this.busy || this.terminal) return;
@@ -364,10 +378,12 @@ export class LoggingModal extends Modal {
 				? [{ source, empty: this.after.get(source.note.path) === 'empty' }]
 				: [];
 		});
+		// A top's amount that can't be read leaves nothing to share out.
+		const pours = this.lineMl(line) > 0;
 		showRowMenu(anchor, {
 			skipped: choice === SKIP_LINE,
 			split:
-				choice === SKIP_LINE || Array.isArray(choice)
+				choice === SKIP_LINE || Array.isArray(choice) || !pours
 					? null
 					: () => {
 							const [one, two] = splitAmounts(this.lineMl(line), this.lineUnit(line));
@@ -388,11 +404,22 @@ export class LoggingModal extends Modal {
 			},
 			bottles,
 			ranOut:
-				typeof choice === 'string' && choice !== SKIP_LINE && bottles.length === 1
+				pours && typeof choice === 'string' && choice !== SKIP_LINE && bottles.length === 1
 					? () => this.ranOut(line, choice)
 					: null,
 			set: (path, after) => this.setAfter(path, after),
 		});
+	}
+
+	/** The review's lines, with each top you've entered an amount for among the measured ones. */
+	private lines(): LoggingLines {
+		return withTopUps(this.review!.lines, this.amounts);
+	}
+
+	/** A row's line as it reads now: a top changes as you enter its amount. */
+	private current(line: CountedLine | SkippedLine): CountedLine | SkippedLine {
+		const { counted, skipped } = this.lines();
+		return [...counted, ...skipped].find((item) => item.id === line.id) ?? line;
 	}
 
 	private setAfter(path: string, after: StockAfter | undefined) {
@@ -428,24 +455,32 @@ export class LoggingModal extends Modal {
 	}
 
 	/** Writes a row's name: its amount to edit, or only text where there's none or a split's parts have their own. */
-	private rowName(row: Setting, line: CountedLine | SkippedLine, describe: () => void): (servings: number) => void {
+	private rowName(item: HTMLElement, row: Setting, line: CountedLine | SkippedLine): (servings: number) => void {
 		const id = line.id;
-		if (id === undefined || !hasAmount(line.text) || Array.isArray(this.selections.get(id)))
+		const top = isTopUp(line.text);
+		const describe = this.describe(row, line);
+		const split = 'ml' in line && Array.isArray(this.selections.get(line.id));
+		if (id === undefined || !takesAmount(line.text) || split)
 			return (servings) => {
-				row.nameEl.setText(ingredientLabel(scaledLine(this.shownText(line), servings)));
+				const text = top
+					? withAmount(line.text, scaledAmount(this.changed(line) ?? '', servings))
+					: scaledLine(this.shownText(line), servings);
+				row.nameEl.setText(ingredientLabel(text));
 				describe();
 			};
 		const { volumeUnit, fractionCharacters } = this.plugin.settings;
 		const start = startingAmount(line, volumeUnit);
 		const write = renderLogAmount(row, {
 			wording: ingredientLabel(splitSavedLine(line.text).text),
-			recipe: (servings) => scaledAmount(start, servings),
+			recipe: (servings) => (top ? 'Amount' : scaledAmount(start, servings)),
 			amount: (servings) => scaledAmount(this.amounts.get(id) ?? start, servings),
 			type: (typed) => {
 				if (this.busy || this.terminal) return false;
 				const amount = typedAmount(line, typed, this.servings, volumeUnit, fractionCharacters);
+				const entered = this.amounts.has(id);
 				if (amount === null) this.amounts.delete(id);
 				else this.amounts.set(id, amount);
+				if (top && entered !== this.amounts.has(id)) this.renderSource(item, row, this.current(line));
 				describe();
 				this.refreshPreview();
 				return true;
@@ -457,21 +492,30 @@ export class LoggingModal extends Modal {
 		};
 	}
 
-	/** Writes what's under a row's name: why it isn't subtracted, and the recipe's amount once yours differs. */
-	private describe(row: Setting, line: CountedLine | SkippedLine): () => void {
+	/**
+	 * Writes what's under a row's name: why it isn't subtracted, the pour the estimate assumes for a top without
+	 * an amount, and the recipe's amount once yours differs.
+	 */
+	private describe(row: Setting, rowLine: CountedLine | SkippedLine): () => void {
+		const top = isTopUp(rowLine.text);
 		return () => {
+			const line = top ? this.current(rowLine) : rowLine;
 			const choice = line.id === undefined ? undefined : this.selections.get(line.id);
 			const changed = line.id !== undefined && this.amounts.has(line.id);
 			const notes: string[] = [];
 			if (!('ml' in line))
-				// The reason is about the recipe's amount, so it goes once you change it.
+				// The reason is about the recipe's amount, so it goes once you change it. A top's is about yours.
 				notes.push(
-					changed
+					changed && !top
 						? 'Not subtracted.'
 						: `Not subtracted: ${line.reason[0]!.toLowerCase()}${line.reason.slice(1)}.`,
 				);
 			else if (choice === SKIP_LINE) notes.push('Not taken from your stock.');
-			if (changed || ('range' in line && line.range))
+			if (top && !changed)
+				notes.push(
+					`Estimate assumes ${scaledAmount(`${formatMl(this.plugin.settings.topMl)} mL`, this.servings)}.`,
+				);
+			if (!top && (changed || ('range' in line && line.range)))
 				notes.push(
 					`Recipe: ${scaledAmount(recipeAmount(line, this.plugin.settings.volumeUnit), this.servings)}.`,
 				);
@@ -480,7 +524,7 @@ export class LoggingModal extends Modal {
 	}
 
 	private lineById(id: number): CountedLine | undefined {
-		return this.review?.lines.counted.find((line) => line.id === id);
+		return this.lines().counted.find((line) => line.id === id);
 	}
 
 	/** The sources offered for a line, the same for a whole line and each part of a split one. */
@@ -695,8 +739,9 @@ export class LoggingModal extends Modal {
 	private refreshPreview() {
 		if (!this.previewEl || !this.review) return;
 		const review = this.review;
+		const lines = this.lines();
 		const plan = planLogging(
-			review.lines,
+			lines,
 			review.sources,
 			this.selections,
 			this.servings,
@@ -742,7 +787,7 @@ export class LoggingModal extends Modal {
 			new Setting(this.previewEl).setName('Not subtracted').setHeading();
 			const list = this.previewEl.createEl('ul', { cls: 'cocktail-cabinet-log-skipped' });
 			for (const line of chosen) {
-				const counted = review.lines.counted.find((item) => item.text === line.text);
+				const counted = lines.counted.find((item) => item.text === line.text);
 				const text = counted ? this.shownText(counted) : line.text;
 				list.createEl('li', { text: `${ingredientLabel(text)}: ${line.reason}` });
 			}
@@ -753,7 +798,7 @@ export class LoggingModal extends Modal {
 			const unlisted =
 				!!review.recipe &&
 				details.style === 'none' &&
-				[...review.lines.counted, ...review.lines.skipped].some((line) => this.changed(line) !== null);
+				[...lines.counted, ...lines.skipped].some((line) => this.changed(line) !== null);
 			const desc =
 				review.daily.error ??
 				[
@@ -790,7 +835,7 @@ export class LoggingModal extends Modal {
 		if (this.busy || this.terminal || !this.review) return;
 		const review = this.review;
 		const plan = planLogging(
-			review.lines,
+			this.lines(),
 			review.sources,
 			this.selections,
 			this.servings,
@@ -833,7 +878,7 @@ export class LoggingModal extends Modal {
 			style: dailyIngredients,
 			lines: pouredLines({
 				content: review.content,
-				lines: review.lines,
+				lines: this.lines(),
 				sources: review.sources,
 				selections: this.selections,
 				amounts: this.amounts,
@@ -866,23 +911,25 @@ export class LoggingModal extends Modal {
 		if (!review) return null;
 		try {
 			const unit = this.plugin.settings.volumeUnit;
-			const all = [...review.lines.counted, ...review.lines.skipped];
+			const { counted, skipped } = this.lines();
+			const all = [...counted, ...skipped];
 			const lines = ingredientLines(review.content).flatMap(({ line, text: written }) => {
 				// A changed amount counts as what you pour; a range stays a rough midpoint until then.
 				const read = all.find((item) => item.id === line);
 				const changed = read ? this.changed(read) : null;
 				const text = changed === null ? written : withAmount(written, changed);
+				const topped = changed !== null && isTopUp(written);
+				const pour = (poured: string) => ({ text: poured, topped });
 				const choice = this.selections.get(line);
-				if (!choice || choice === SKIP_LINE || !review.lines.counted.some((counted) => counted.id === line))
-					return [text];
+				if (!choice || choice === SKIP_LINE || !counted.some((item) => item.id === line)) return [pour(text)];
 				const link = (path: string) => `[[${path.replace(/\.md$/, '')}]]`;
-				if (!Array.isArray(choice)) return [text.replace(/\[\[[^\]]+\]\]/, link(choice))];
+				if (!Array.isArray(choice)) return [pour(text.replace(/\[\[[^\]]+\]\]/, link(choice)))];
 				// A split line counts each part by its amount, from its own bottle.
 				const parts = choice.flatMap((part) => {
 					const amount = partAmount(part.amount, unit);
-					return part.path && amount ? [`${volumeAmount(amount.ml, unit)} ${link(part.path)}`] : [];
+					return part.path && amount ? [pour(`${volumeAmount(amount.ml, unit)} ${link(part.path)}`)] : [];
 				});
-				return parts.length ? parts : [text];
+				return parts.length ? parts : [pour(text)];
 			});
 			const source = review.recipe?.path ?? review.oneOff?.riffOn?.path ?? '';
 			const file = review.recipe ? this.app.vault.getFileByPath(review.recipe.path) : null;
@@ -890,9 +937,11 @@ export class LoggingModal extends Modal {
 				(file && this.app.metadataCache.getFileCache(file)?.frontmatter) || {};
 			return this.plugin.recipes.estimateLines(
 				source,
-				lines,
+				lines.map((line) => line.text),
 				readRecipeSections(review.content).method,
 				properties[DILUTION_PROP],
+				undefined,
+				new Set(lines.flatMap((line, index) => (line.topped ? [index] : []))),
 			);
 		} catch {
 			return null;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifyLoggingLines, SKIP_LINE } from '../src/core/logging-lines';
+import { classifyLoggingLines, SKIP_LINE, withTopUps } from '../src/core/logging-lines';
 import {
 	dailyAlcoholUpdates,
 	dailyLogLine,
@@ -695,4 +695,41 @@ void test('a range is counted at its midpoint, and a typed pour replaces it', ()
 	assert.equal(used(new Map([[range!.id, '1']])), 2 * 29.5735295625);
 	const typo = planLogging(lines, [bottle(a, 100)], selections, 1, 'oz', new Map(), new Map([[range!.id, 'x']]));
 	assert.deepEqual(typo.errors, ['First Gin: Enter an amount in mL or oz.']);
+});
+
+void test('a top is subtracted only once its amount is entered', () => {
+	const sources = [bottle(a, 500), bottle(b, 500)];
+	const top = (text: string, from = sources) => classify(text, from);
+	const lines = top('- Top with [[First Gin]]\n- 1 oz [[Second Gin]]');
+	const choices = new Map([
+		[1, a.path],
+		[2, b.path],
+	]);
+	const plan = (typed?: string, selections = choices) => {
+		const amounts = new Map(typed === undefined ? [] : [[1, typed] as const]);
+		return planLogging(withTopUps(lines, amounts), sources, selections, 2, 'oz', new Map(), amounts);
+	};
+	assert.deepEqual(withTopUps(lines, new Map()), lines);
+	assert.deepEqual(
+		plan().changes.map((change) => change.source.note.path),
+		[b.path],
+	);
+	assert.deepEqual(plan().alsoUsed, [a.path]);
+	assert.deepEqual(plan().errors, []);
+	const entered = plan('45 ml');
+	assert.equal(entered.changes[0]!.source.note.path, a.path);
+	assert.equal(entered.changes[0]!.consumedMl, 90);
+	assert.deepEqual(entered.alsoUsed, []);
+	assert.deepEqual(plan('x').errors, ['First Gin: Enter an amount in mL or oz.']);
+	assert.equal(plan('45 ml', new Map([[2, b.path]])).unselected, 1);
+
+	const read = (text: string, from = sources) => withTopUps(top(text, from), new Map([[1, '3 oz']]));
+	const type = read('- Top with [[London Dry Gin]]').counted[0]!;
+	assert.deepEqual(type.candidates, [a.path, b.path]);
+	assert.equal(type.initialSelection, null);
+	assert.equal(read('- Top with [[Lime Juice]]').counted[0]!.initialSelection, SKIP_LINE);
+	assert.equal(read('- Top with [[Lime Juice]]', [status()]).skipped[0]!.reason, 'Not tracked in mL');
+	// Like any measured line without a link, it can be linked once it has an amount.
+	assert.equal(top('- Top with soda').skipped[0]!.link, undefined);
+	assert.ok(read('- Top with soda').skipped[0]!.link);
 });
