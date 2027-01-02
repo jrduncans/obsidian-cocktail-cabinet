@@ -177,7 +177,7 @@ Decided 2026-12-03 by the author ([#49](https://github.com/jrduncans/obsidian-co
 
 - **Ranges pour the midpoint, which you can change.** A range line gets a picker like a measured line, with an Amount field before it that starts at the midpoint (`1½ oz` for `1–2 oz`), per serving like a split part's. The row says it's a range. A typed amount the reader can't read stops the log as a split part's does. The daily entry keeps the line as written; the alcohol estimate counts the typed amount once it differs from the midpoint, and stays Rough until then. A fixed midpoint with no field was the other option; the field was chosen because a range means the pour is yours to pick.
 - **Dashes and drops aren't subtracted.** About a mL never matters to bottle stock. The row says “Not subtracted: too small to matter”, and the bottle still gets its last used date.
-- **Top-ups aren't subtracted.** The estimate's 60 mL is a guess, and subtracting it from soda or sparkling wine would make stock drift unseen. The row says “Not subtracted: no amount given”. A top that states its amount (`Top with 2 oz soda`) is measured everywhere.
+- **Top-ups aren't subtracted unless you enter an amount.** The estimate's 60 mL is a guess, and subtracting it from soda or sparkling wine would make stock drift unseen. The row says “Not subtracted: no amount given”, with a blank field for what you poured since 2027-01-01 ([entering a top-up](#entering-a-top-up)). A top that states its amount (`Top with 2 oz soda`) is measured everywhere.
 - **Availability checks a range's low end.** It asks whether you can make the drink, and the low end is enough for that; the midpoint would call some bottles short that aren't. Dashes and top-ups still count for presence, with no amount to check.
 
 ### Undoing a log
@@ -225,6 +225,16 @@ Drafted 2027-01-01 and revised the same day with the author. A small tweak (¼ o
 - **A number alone is in the unit shown**, in a split's parts too, whose amounts are in the line's unit. Parts used to read it as mL even beside ounces.
 - **Any line that starts with an amount.** Lines not subtracted count too, since lime juice and bitters are what's tweaked most. Their amount goes in the daily entry and the estimate, and still isn't subtracted. Not while a line is split: its parts have amounts.
 - **Still the recipe.** It counts as made, and the recipe's note isn't touched.
+
+### Entering a top-up
+
+Agreed with the author and built 2027-01-01. A top-up (`Top with [[Prosecco]]`) had no amount to edit, so what you measured or guessed couldn't be logged.
+
+- **A blank field, with the assumed pour beside it.** The row says “Not subtracted: no amount given. Estimate assumes 60 mL.”, for all servings, from the **Assumed top (mL)** setting. It's never filled in: clicking straight through must not subtract a guess, the reason top-ups weren't subtracted in the first place. Left blank, or cleared, nothing is subtracted and nothing blocks the log.
+- **With an amount, it's a measured line.** The bottle picker and ⋯ menu appear as you type, without redrawing the field, and stock, splits, and undo work as on any other row. A top-up that isn't linked, or whose bottle is tracked as Have, keeps the amount in the entry and the estimate and says why it isn't subtracted; an unlinked one gets **Link…**. A number alone is in the **Amounts given in oz and mL** unit.
+- **The amount goes where a recipe would say it**: `Top with 3 oz [[La Marca Prosecco]]`, or in front when the line ends with the topping up (`3 oz [[Prosecco]], to top`). It replaces a vague one (`a splash of`). The reader takes every unit the field does, so an entry or a recipe saved from it reads back as the same pour.
+- **The estimate swaps the pour, and stays after dilution.** An entered top adds its volume after dilution as the assumed one does, so entering 60 mL changes only how sure the estimate is. A recipe line that states its amount (`Top with 2 oz soda`) still counts as part of the diluted pour, as before.
+- **Only top-ups.** Other lines without an amount (`a splash of`) could come later.
 
 ### What you poured
 

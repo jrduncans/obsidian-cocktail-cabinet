@@ -5,6 +5,7 @@ import { partAmount } from './logging-plan';
 import type { LineSelection } from './logging-plan';
 import { fractionAmount, NUMBER, recipeVolumeMl, splitSavedLine } from './recipe-amount';
 import type { VolumeUnit } from './recipe-amount';
+import { isTopUp, topWithAmount } from './line-reading';
 import {
 	amountInUnit,
 	amountUnit,
@@ -36,8 +37,8 @@ export interface AmountLine {
 	range?: { lowMl: number; highMl: number };
 }
 
-/** Whether a line starts with an amount, so it can be changed. */
-export const hasAmount = (text: string) => !!splitSavedLine(text).amount;
+/** Whether a line's amount can be entered: it starts with one, or it's a top that gives none. */
+export const takesAmount = (text: string) => !!splitSavedLine(text).amount || isTopUp(text);
 
 /**
  * The recipe's amount per serving, in the reader's unit when it gives two: `1 oz` for `1 oz (30 ml)`. It's
@@ -51,7 +52,7 @@ export function recipeAmount(line: AmountLine, unit: VolumeUnit): string {
 	return shown !== null && Math.abs(shown - line.ml) < 1e-6 ? amount : volumeAmount(line.ml, 'ml');
 }
 
-/** The amount a line's field starts at, per serving: the recipe's, or a measured range's midpoint. */
+/** The amount a line's field starts at, per serving: the recipe's, a measured range's midpoint, or blank for a top without one. */
 export function startingAmount(line: AmountLine, unit: VolumeUnit): string {
 	const amount = recipeAmount(line, unit);
 	return line.range ? midpointAmount(amount) : amount;
@@ -59,7 +60,8 @@ export function startingAmount(line: AmountLine, unit: VolumeUnit): string {
 
 /**
  * What's typed in a line's field, which shows the amount for every serving, as an amount per serving; `null`
- * when it's blank or still the recipe's. A number alone keeps the field's unit: `3/4` over `1 oz` is `¾ oz`.
+ * when it's blank or still the recipe's. A number alone keeps the field's unit: `3/4` over `1 oz` is `¾ oz`;
+ * in a blank field it's in `unit`.
  */
 export function typedAmount(
 	line: AmountLine,
@@ -71,7 +73,7 @@ export function typedAmount(
 	const text = typed.trim();
 	if (!text) return null;
 	const start = scaledAmount(startingAmount(line, unit), servings);
-	const whole = isBareNumber(text) ? resizedAmount(start, text) : text;
+	const whole = isBareNumber(text) ? (start ? resizedAmount(start, text) : `${text} ${unit}`) : text;
 	const [before, after] = [recipeVolumeMl(start), recipeVolumeMl(whole)];
 	if (whole === start || (before !== null && after !== null && Math.abs(before - after) < 1e-6)) return null;
 	// Enough decimals that the servings add back up to what was typed.
@@ -82,10 +84,11 @@ export function typedAmount(
 const writtenAmount = (amount: string) =>
 	amount.replace(/\d+\.\d{3,}/g, (number) => String(Number(Number(number).toFixed(2))));
 
-/** The line with its leading amount, and any restated volume, replaced. */
+/** The line with its leading amount, and any restated volume, replaced; a top's goes where it reads naturally. */
 export function withAmount(text: string, amount: string): string {
 	const parts = splitSavedLine(text);
-	return parts.amount ? `${amount} ${parts.text}` : text;
+	if (!amount) return text;
+	return parts.amount ? `${amount} ${parts.text}` : topWithAmount(text, amount);
 }
 
 const LINK = /\[\[([^\]]+)\]\]/g;
@@ -118,7 +121,13 @@ function withSource(text: string, source: StockSource, targets: readonly string[
 	const { path, name } = source.note;
 	const links = [...text.matchAll(LINK)];
 	// Alternatives (`[[Rye]] or [[Bourbon]]`) come down to the one poured.
-	if (links.length !== 1) return [splitSavedLine(text).amount, wikiLink(path, name)].filter(Boolean).join(' ');
+	if (links.length !== 1) {
+		const { amount } = splitSavedLine(text);
+		const last = links.at(-1);
+		if (amount || !last) return [amount, wikiLink(path, name)].filter(Boolean).join(' ');
+		// The words around them stay where there's no leading amount: `Top with 3 oz [[Prosecco]] or [[Cava]]`.
+		return `${text.slice(0, links[0]!.index)}${wikiLink(path, name)}${text.slice(last.index + last[0].length)}`;
+	}
 	if (namesSource(text, source, targets)) return text;
 	return text.replace(LINK, () => wikiLink(path, name));
 }

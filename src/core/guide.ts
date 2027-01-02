@@ -188,6 +188,7 @@ On a recipe, **Log this cocktail** (the glass in the note's header) records that
 Tell the log what happened on the ingredient's row: edit its amount, or use its ⋯ menu. Unless you change an amount, the drink is logged as the recipe says; only your stock changes.
 
 - **You poured a little more or less.** Edit the amount beside the ingredient; it's for all the servings you're making. Clear it to go back to the recipe's. The recipe stays as it is, so a small tweak doesn't need a riff.
+- **You topped up with something**, and the recipe doesn't say how much. Enter what you poured, measured or guessed, in the blank amount beside it, then pick the bottle. Leave it blank and nothing is subtracted.
 - **You emptied the bottle.** Select **It's empty now**. It's set to empty, whatever your records said it held.
 - **There's a splash left.** When a pour would leave only a few mL, the row says so and offers **It's empty now**, so you can finish it off instead of putting it back.
 - **Your records say there isn't enough.** The row asks how much is left now. Answer **None, it's empty**, or **Some** with how full it is now (when you had more than your records showed), or **It ran out partway, so I topped up…**.

@@ -245,6 +245,7 @@ export class RecipeSync {
 		method: string,
 		dilution?: unknown,
 		bottles = this.bottleAbvs(),
+		topped?: ReadonlySet<number>,
 	): Estimate {
 		const link = (target: string): LinkInfo | null => {
 			const facts = new Set<Fact>();
@@ -252,7 +253,7 @@ export class RecipeSync {
 			if (!note) return null;
 			return { ...noteAbv(note), facts: [...facts] };
 		};
-		return estimateAlcohol({ lines, method, dilution, link, settings: this.settings() });
+		return estimateAlcohol({ lines, method, dilution, topped, link, settings: this.settings() });
 	}
 
 	async sync(file: TFile, bottles?: Map<string, number[]>): Promise<boolean> {

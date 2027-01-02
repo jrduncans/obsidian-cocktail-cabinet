@@ -2,7 +2,7 @@ import { TFile } from 'obsidian';
 import { readProperties } from './frontmatter';
 import type { App } from 'obsidian';
 import { classifyLoggingLines } from '../core/logging-lines';
-import type { LoggingLines } from '../core/logging-lines';
+import type { LoggingLines, SkippedLine } from '../core/logging-lines';
 import { dailyAlcoholUpdates, dailyLogLine, dailyLogText } from '../core/logging-daily';
 import type { DailyAlcohol } from '../core/logging-daily';
 import type { LogDetails } from '../core/log-details';
@@ -137,7 +137,11 @@ export class LoggingStore {
 			(link) => this.cabinet.resolve(link, oneOff.riffOn?.path ?? '')?.path ?? null,
 			this.volumeUnit(),
 		);
-		lines.skipped = lines.skipped.map(({ link: _link, ...line }) => line);
+		const unlinked = ({ link: _link, ...line }: SkippedLine): SkippedLine => line;
+		lines.skipped = lines.skipped.map(unlinked).map(({ measured, ...line }) => ({
+			...line,
+			...(measured ? { measured: 'ml' in measured ? measured : unlinked(measured) } : {}),
+		}));
 		return { oneOff, content, sources, lines, daily: await this.daily.preview(null, date) };
 	}
 

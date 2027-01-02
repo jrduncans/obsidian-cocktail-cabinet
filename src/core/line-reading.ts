@@ -1,4 +1,13 @@
-import { DEFAULT_VOLUME_UNIT, lineVolumeMl, recipeVolumeMl, splitIngredient, statedAmount } from './recipe-amount';
+import {
+	DEFAULT_VOLUME_UNIT,
+	lineVolumeMl,
+	NUMBER,
+	recipeVolumeMl,
+	splitIngredient,
+	splitSavedLine,
+	statedAmount,
+	UNIT_QUALIFIER,
+} from './recipe-amount';
 import type { VolumeUnit } from './recipe-amount';
 
 /**
@@ -22,7 +31,11 @@ export type LineReading =
 const IGNORED =
 	/\b(?:rinse|rinsed|spritz|mist|garnish|garnished|peel|twist|wheel|wedge|sprig|leaf|leaves|oils?|zest|swath)\b/i;
 const TOP = /\b(?:top|topped|fill|filled)\b/i;
-const VOLUME_IN_TEXT = /(\d+(?:\s+\d+\s*\/\s*\d+|\s*\/\s*\d+|[.,]\d+)?|\d*[¼½¾⅓⅔⅛⅜⅝⅞])\s*(ml|cl|oz|ounces?)\b/i;
+/** A top's volume wherever the line says it: `Top with 2 oz soda`. Every volume `recipeVolumeMl` reads. */
+const VOLUME_IN_TEXT = new RegExp(
+	String.raw`(?<![\d.,/⁄])${NUMBER}\s*(?:${UNIT_QUALIFIER})?(?:ml|millilit(?:er|re)s?|cl|centilit(?:er|re)s?|(?:fl\.?\s*)?oz|ounces?|barspoons?|teaspoons?|tablespoons?|tsp|tbsp)\b`,
+	'i',
+);
 
 /**
  * How many dashes or drops: a number, or the midpoint of a range (“2–4”). A range of dashes
@@ -59,9 +72,36 @@ export function readLine(line: string, volumeUnit: VolumeUnit = DEFAULT_VOLUME_U
 	const whole = `${amount} ${text}`;
 	if (TOP.test(whole)) {
 		const stated = whole.match(VOLUME_IN_TEXT);
-		const ml = stated ? recipeVolumeMl(`${stated[1]} ${stated[2]}`) : null;
+		const ml = stated ? recipeVolumeMl(stated[0]) : null;
 		return ml !== null ? { shape: 'measured', ml } : { shape: 'top', ml: null };
 	}
 	if (IGNORED.test(whole)) return { shape: 'ignored', ml: null };
 	return { shape: 'unmeasured', ml: null };
+}
+
+/** Whether a line is a top or fill that gives no amount, so logging offers a blank one to fill in. */
+export const isTopUp = (text: string) => readLine(text).shape === 'top';
+
+/** What a top says before its ingredient: `Top with `, `Fill the glass with `, or `Top: `. */
+const TOP_LEAD = /^(?:.*?\b(?:top|topped|fill|filled)\b.*?\bwith\s+|(?:top|fill)(?:\s+(?:up|off))?\s*[:,]?\s+)/i;
+/** Words for an amount that a real one replaces: `a splash of`, `some`. */
+const VAGUE_AMOUNT = /^(?:an?\s+(?:[\p{L}-]+\s+){1,3}?of|a\s+little|some)\s+/iu;
+
+/**
+ * A top with its amount given, or replaced, where a recipe would say it: `Top with [[Prosecco]]` with `3 oz`
+ * is `Top with 3 oz [[Prosecco]]`, and `[[Prosecco]], to top` is `3 oz [[Prosecco]], to top`. Any other line
+ * is unchanged.
+ */
+export function topWithAmount(text: string, amount: string): string {
+	if (!TOP.test(text)) return text;
+	const stated = text.match(VOLUME_IN_TEXT);
+	if (stated) {
+		const from = text.slice(stated.index);
+		const saved = splitSavedLine(from);
+		const rest = saved.amount ? saved.text : from.slice(stated[0].length).trimStart();
+		return `${text.slice(0, stated.index)}${amount} ${rest}`.trimEnd();
+	}
+	// Only words before the link: its own text may say “top with”.
+	const lead = text.split('[[')[0]!.match(TOP_LEAD)?.[0] ?? '';
+	return `${lead}${amount} ${text.slice(lead.length).replace(VAGUE_AMOUNT, '')}`;
 }

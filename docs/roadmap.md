@@ -97,7 +97,7 @@ Found while testing logging on 2026-11-04. Order within the phase is open. Navig
 
 - New, [directions agreed 2026-11-30](emptying-bottles.md): emptying bottles and splitting lines. The logging review asks on each ingredient's row about the bottle as it is now: a ⋯ menu with **It's empty now** and **It ran out partway, so I topped up…**, an offer to finish a nearly empty bottle, and a short bottle asking how much is left, replacing **Use what's left**, **Edit stock** in the review, and the split's “rest”. Splits replace the bottle picker, keep adding up, and show a total. Built the same day: a split starts with two parts that add up to the line in whole ¼ oz or 5 mL. [Build design](emptying-bottles.md#build-design) agreed the same day, in two slices. Both slices, the bottle now and splits, built the same day; not yet tried by hand in Obsidian.
 
-- New, 2027-01-01, not yet released: [changing an amount](cabinet-design.md#changing-an-amount) while logging, [what you poured](cabinet-design.md#what-you-poured) in the daily entry, and a blank line above each entry.
+- New, 2027-01-01, not yet released: [changing an amount](cabinet-design.md#changing-an-amount) while logging, [entering one for a top-up](cabinet-design.md#entering-a-top-up), [what you poured](cabinet-design.md#what-you-poured) in the daily entry, and a blank line above each entry.
 
 ### 5. Reach: retire the remaining skills
 

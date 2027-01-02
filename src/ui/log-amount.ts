@@ -8,7 +8,7 @@ export function renderLogAmount(
 	row: Setting,
 	options: {
 		wording: string;
-		/** The recipe's amount, which a blank field goes back to. */
+		/** The recipe's amount, which a blank field goes back to, or what to enter when it gives none. */
 		recipe: (servings: number) => string;
 		amount: (servings: number) => string;
 		/** Takes what's typed, or returns `false` while the log can't change. */

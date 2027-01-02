@@ -11,7 +11,7 @@ import { ingredientLines } from './unlinked-lines';
 export interface CountedLine {
 	id: number;
 	text: string;
-	/** The pour per serving; a range's midpoint, which the review lets you change. */
+	/** The pour per serving; a range's midpoint, which the review lets you change; 0 for a top, whose typed amount is the pour. */
 	ml: number;
 	/** A range's ends per serving, as in `1–2 oz`. */
 	range?: { lowMl: number; highMl: number };
@@ -34,12 +34,26 @@ export interface SkippedLine {
 	used?: string;
 	/** An unlinked measured line or a broken link, which logging offers to link: its line in the note, as written. */
 	link?: { line: number; raw: string };
+	/** A top with no amount: what the line is once you enter one (`withTopUps`). */
+	measured?: CountedLine | SkippedLine;
 }
 /** Selection value for a line the user chose not to subtract. */
 export const SKIP_LINE = '__skip__';
 export interface LoggingLines {
 	counted: CountedLine[];
 	skipped: SkippedLine[];
+}
+
+/** The lines with each top you've entered an amount for read as any measured line, in the recipe's order. */
+export function withTopUps(lines: LoggingLines, amounts: ReadonlyMap<number, string>): LoggingLines {
+	const counted = [...lines.counted];
+	const skipped: SkippedLine[] = [];
+	for (const line of lines.skipped) {
+		const read = line.id !== undefined && amounts.has(line.id) ? (line.measured ?? line) : line;
+		if ('ml' in read) counted.push(read);
+		else skipped.push(read);
+	}
+	return { counted: counted.sort((a, b) => a.id - b.id), skipped };
 }
 
 /** Stocked in mL, or tracked by status as Have or Low. */
@@ -122,8 +136,8 @@ export function classifyLoggingLines(
 			),
 		];
 		const reading = readLine(text, volumeUnit);
-		// Dashes are too small to matter to stock, and a top's pour would be a guess.
-		const ml = reading.shape === 'measured' || reading.shape === 'range' ? reading.ml : null;
+		// Dashes are too small to matter to stock, and a top's pour would be a guess until you enter it.
+		const pour = reading.shape === 'measured' || reading.shape === 'range' ? reading.ml : null;
 		const range = reading.shape === 'range' ? { lowMl: reading.lowMl, highMl: reading.highMl } : undefined;
 		const unsubtracted =
 			reading.shape === 'dash'
@@ -132,97 +146,92 @@ export function classifyLoggingLines(
 					? 'No amount given'
 					: 'No mL or oz amount';
 		const link = { line: id, raw };
-		if (!links.length) {
-			skipped.push({ id, text, reason: 'Not linked', ...(ml === null ? {} : { link }) });
-			continue;
-		}
-		if (!targets.length) {
-			skipped.push({ id, text, reason: 'Link not found', link });
-			continue;
-		}
-		const linked = targets.map((path) => notes.find((note) => note.path === path)!);
-		const matching = sources.filter((source) => linked.some((target) => fitsLine(notes, source.note, target)));
-		const lesser = sources
-			.filter((source) => !matching.includes(source))
-			.flatMap((source) => {
-				const type = linked.map((target) => lesserType(notes, source.note, target)).find(Boolean);
-				return type && isStocked(source) ? [{ path: source.note.path, type }] : [];
-			});
-		// Substitutes a type names are only for when nothing that fits is in stock.
-		const named = matching.some(inStock)
-			? []
-			: sources.filter(
-					(source) =>
-						isStocked(source) &&
-						!matching.includes(source) &&
-						!lesser.some((item) => item.path === source.note.path) &&
-						linked.some((target) => isNamedSubstitute(notes, source.note, target)),
-				);
-		const alternatives = [...lesser.map((item) => item.path), ...named.map((source) => source.note.path)];
-		const alternativesLabel = named.length
-			? 'Substitutes'
-			: lesser.length
-				? `Other ${lesser[0]!.type.name}`
-				: undefined;
-		// A named bottle or other stock, else the only source that fits.
-		const namedSource = linked.filter((target) => target.kind === 'bottle' || target.kind === 'ingredient');
-		const used =
-			namedSource.length === 1
-				? namedSource[0]!.path
-				: !namedSource.length && matching.length === 1
-					? matching[0]!.note.path
+		const place = (ml: number | null): CountedLine | SkippedLine => {
+			if (!links.length) return { id, text, reason: 'Not linked', ...(ml === null ? {} : { link }) };
+			if (!targets.length) return { id, text, reason: 'Link not found', link };
+			const linked = targets.map((path) => notes.find((note) => note.path === path)!);
+			const matching = sources.filter((source) => linked.some((target) => fitsLine(notes, source.note, target)));
+			const lesser = sources
+				.filter((source) => !matching.includes(source))
+				.flatMap((source) => {
+					const type = linked.map((target) => lesserType(notes, source.note, target)).find(Boolean);
+					return type && isStocked(source) ? [{ path: source.note.path, type }] : [];
+				});
+			// Substitutes a type names are only for when nothing that fits is in stock.
+			const named = matching.some(inStock)
+				? []
+				: sources.filter(
+						(source) =>
+							isStocked(source) &&
+							!matching.includes(source) &&
+							!lesser.some((item) => item.path === source.note.path) &&
+							linked.some((target) => isNamedSubstitute(notes, source.note, target)),
+					);
+			const alternatives = [...lesser.map((item) => item.path), ...named.map((source) => source.note.path)];
+			const alternativesLabel = named.length
+				? 'Substitutes'
+				: lesser.length
+					? `Other ${lesser[0]!.type.name}`
 					: undefined;
-		const withUse = (line: SkippedLine): SkippedLine => (used ? { ...line, used } : line);
-		if (ml === null) {
-			skipped.push(withUse({ id, text, reason: unsubtracted }));
-			continue;
-		}
-		if (matching.length && matching.every((source) => source.fields[PROP.stockTracking] === 'status')) {
-			skipped.push(withUse({ id, text, reason: 'Not tracked in mL' }));
-			continue;
-		}
-		// A type line lists its own bottles first, then each subtype's under the subtype's name.
-		const byPath = new Map(notes.map((note) => [note.path, note]));
-		const subtypeOf = (path: string) => {
-			const type = byPath.get(byPath.get(path)?.parents[0] ?? '');
-			const parent = parentType(byPath, type);
-			return parent && linked.some((target) => target.path === parent.path) ? type : undefined;
+			// A named bottle or other stock, else the only source that fits.
+			const namedSource = linked.filter((target) => target.kind === 'bottle' || target.kind === 'ingredient');
+			const used =
+				namedSource.length === 1
+					? namedSource[0]!.path
+					: !namedSource.length && matching.length === 1
+						? matching[0]!.note.path
+						: undefined;
+			const withUse = (line: SkippedLine): SkippedLine => (used ? { ...line, used } : line);
+			if (ml === null) return withUse({ id, text, reason: unsubtracted });
+			if (matching.length && matching.every((source) => source.fields[PROP.stockTracking] === 'status'))
+				return withUse({ id, text, reason: 'Not tracked in mL' });
+			// A type line lists its own bottles first, then each subtype's under the subtype's name.
+			const byPath = new Map(notes.map((note) => [note.path, note]));
+			const subtypeOf = (path: string) => {
+				const type = byPath.get(byPath.get(path)?.parents[0] ?? '');
+				const parent = parentType(byPath, type);
+				return parent && linked.some((target) => target.path === parent.path) ? type : undefined;
+			};
+			const stocked = matching.filter(isStocked).map((source) => source.note.path);
+			const groups = new Map<string, string[]>();
+			for (const path of stocked) {
+				const type = subtypeOf(path);
+				if (type) groups.set(type.name, [...(groups.get(type.name) ?? []), path]);
+			}
+			const own = stocked.filter((path) => !subtypeOf(path));
+			const candidates = [...own, ...[...groups.values()].flat()];
+			const namedTargets = linked.filter(
+				(target) =>
+					(target.kind === 'bottle' || target.kind === 'ingredient') && candidates.includes(target.path),
+			);
+			return {
+				id,
+				text,
+				ml,
+				...(range ? { range } : {}),
+				targets,
+				candidates,
+				alternatives,
+				...(alternativesLabel ? { alternativesLabel } : {}),
+				...(groups.size ? { candidateGroups: [...groups].map(([label, paths]) => ({ label, paths })) } : {}),
+				// Nothing in the cabinet stocks this (e.g. fresh juice): default to not subtracting, still adjustable.
+				// Likely substitutes are never chosen for you, even when the named bottle is out.
+				// A plain type line means a plain bottle: its one own bottle wins over subtype bottles.
+				initialSelection:
+					!matching.length && !alternatives.length
+						? SKIP_LINE
+						: namedTargets.length === 1
+							? namedTargets[0]!.path
+							: own.length === 1
+								? own[0]!
+								: candidates.length === 1
+									? candidates[0]!
+									: null,
+			};
 		};
-		const stocked = matching.filter(isStocked).map((source) => source.note.path);
-		const groups = new Map<string, string[]>();
-		for (const path of stocked) {
-			const type = subtypeOf(path);
-			if (type) groups.set(type.name, [...(groups.get(type.name) ?? []), path]);
-		}
-		const own = stocked.filter((path) => !subtypeOf(path));
-		const candidates = [...own, ...[...groups.values()].flat()];
-		const namedTargets = linked.filter(
-			(target) => (target.kind === 'bottle' || target.kind === 'ingredient') && candidates.includes(target.path),
-		);
-		counted.push({
-			id,
-			text,
-			ml,
-			...(range ? { range } : {}),
-			targets,
-			candidates,
-			alternatives,
-			...(alternativesLabel ? { alternativesLabel } : {}),
-			...(groups.size ? { candidateGroups: [...groups].map(([label, paths]) => ({ label, paths })) } : {}),
-			// Nothing in the cabinet stocks this (e.g. fresh juice): default to not subtracting, still adjustable.
-			// Likely substitutes are never chosen for you, even when the named bottle is out.
-			// A plain type line means a plain bottle: its one own bottle wins over subtype bottles.
-			initialSelection:
-				!matching.length && !alternatives.length
-					? SKIP_LINE
-					: namedTargets.length === 1
-						? namedTargets[0]!.path
-						: own.length === 1
-							? own[0]!
-							: candidates.length === 1
-								? candidates[0]!
-								: null,
-		});
+		const line = place(pour);
+		if ('ml' in line) counted.push(line);
+		else skipped.push(reading.shape === 'top' ? { ...line, measured: place(0) } : line);
 	}
 	return { counted, skipped };
 }
